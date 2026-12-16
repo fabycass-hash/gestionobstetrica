@@ -54,3 +54,4 @@ progress::-webkit-progress-bar{background:#d7e8e5}progress::-webkit-progress-val
 .visit{display:block;width:100%;padding:9px;text-align:left;background:#d9eee9;color:#124f4b;overflow-wrap:anywhere;margin:5px 0;font-weight:400}
 .readonly main button:not(.line,.ghost,.plain){display:none}
 @media(max-width:1260px){nav{width:210px;padding-inline:9px}aside{width:255px;padding-inline:14px}.metrics{grid-template-columns:repeat(2,1fr)}.content{padding:20px}section{padding:16px}.line{gap:8px;flex-wrap:wrap}}
+.readonly .write{display:none}

@@ -1,3 +1,4 @@
+import {download} from "../lib/db";
 import { useState } from "react";
 import {
   useApp,
@@ -20,6 +21,12 @@ export const types: Record<string, string> = {
 };
 export function Orders({ billing = false }: { billing?: boolean }) {
   const { db } = useApp();
+  const [month,choose]=useState(today().slice(0,7))
+  function book(){
+ const cell=(x:string)=>'"'+String(x||"").replace(/^([=+@\-\t\r])/,"'$1").replaceAll('"','""')+'"'
+ const lines=[["Folio","Fecha","RUT","Prestación","Monto","Medio de pago"],...db.invoices.filter(r=>r.date.startsWith(month)).map(r=>[r.folio,r.date,r.rut,r.service,r.amount,r.payment])]
+ download(new TextEncoder().encode("\uFEFF"+lines.map(row=>row.map(cell).join(";")).join("\r\n")),"csv").catch(alert)
+ }
   const [item, edit] = useState("");
   const tables = billing ? ["invoices"] : ["exams", "prescriptions"];
   const rows = tables
@@ -35,7 +42,7 @@ export function Orders({ billing = false }: { billing?: boolean }) {
         ))}
       </header>
       {billing && (
-        <p>Boletas locales sin validez tributaria. Sin conexión al SII.</p>
+        <div><header><input className="max-w-52" type="month" value={month} onChange={e=>choose(e.target.value)}/><button className="ghost" onClick={book}>Libro mensual · CSV para Excel</button></header><p>Boletas locales sin validez tributaria. Sin conexión al SII.</p></div>
       )}
       {!rows.length && <section>Aún no hay documentos.</section>}
       {rows.map(({ r, t }) => (
@@ -95,7 +102,7 @@ export function Order({
     );
     if (rx)
       fields.push(
-        ["dose", "Dosis"],
+        ["dose", "Dosis"],["route","Vía"],
         ["frequency", "Frecuencia"],
         ["duration", "Duración"],
       );
@@ -117,11 +124,11 @@ export function Order({
         initial={{
           date: today(),
           patient_id: pid || "",
-          professional_id: db.users[0].id,
+          professional_id: db.session[0].role==="Recepción"?db.users[0].id:db.session[0].id,
         }}
         fields={fields}
         extra={(v, set) =>
-          rx && (
+          bill?null:!rx?<div className="col-span-full flex flex-wrap gap-2">{templates.map(t=><button key={t.id} type="button" className="ghost" onClick={()=>set({...v,text:[v.text,t.text].filter(Boolean).join("\n")})}>+ {t.name}</button>)}</div>:(
             <label className="col-span-full">
               Buscar o escribir medicamento
               <input
@@ -130,6 +137,8 @@ export function Order({
                 value={v.drug || ""}
                 onChange={(e) => set({ ...v, drug: e.target.value })}
               />
+              {/(isotretino[ií]na|talidomida|acitretina|ribavirina)/i.test(v.drug||"")&&<p role="alert">Riesgo grave en embarazo. Revisa contraindicaciones antes de emitir.</p>}
+              <p className="muted">Alertas parciales. Verifica siempre embarazo, alergias y ficha técnica.</p>
               <datalist id="meds">
                 {Array.from(
                   new Set([
@@ -160,7 +169,8 @@ export function Order({
           return v;
         }}
         submit={async (r) => {
-          await put([table, r]);
+          if(!bill&&!/^[A-Z]\d{2}(\.[A-Z0-9]{1,2})?$/i.test(r.cie.trim()))throw Error("Revisa el formato del código CIE-10")
+          await put([table,{...r,rut:db.patients.find(p=>p.id===r.patient_id)?.rut,...bill?{caf:null,sii_response:null}:{} }]);
           close();
         }}
       />

@@ -29,7 +29,7 @@ export type Field = [
 export const professional = (db: DB): Field => [
   "professional_id",
   "Profesional",
-  options(db.users),
+  options(db.users.filter(u=>db.session[0].role==="Profesional"?u.id===db.session[0].id:["Admin","Profesional"].includes(u.role))),
 ];
 export const patient = (db: DB): Field => [
   "patient_id",
@@ -118,7 +118,7 @@ export function Form({
             }
           >
             {label}
-            {typeof t !== "string" ? (
+            {t==="check"?<input type="checkbox" className="w-6" checked={v[key]==="Sí"} onChange={e=>set({...v,[key]:e.target.checked?"Sí":"No"})}/>:typeof t !== "string" ? (
               <select {...props}>
                 <option value="">Seleccionar</option>
                 {(Array.isArray(t)
@@ -134,9 +134,9 @@ export function Form({
               <textarea rows={3} {...props} />
             ) : (
               <input
-                type={t}
+                type={t==="decimal"?"number":t}
                 min={t === "number" ? 1 : undefined}
-                step={t === "number" ? "1" : undefined}
+                step={t==="decimal"?"any":t === "number" ? "1" : undefined}
                 max={key === "birthdate" || key === "fur" ? today() : undefined}
                 {...props}
               />
