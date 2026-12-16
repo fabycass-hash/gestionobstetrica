@@ -1,0 +1,51 @@
+name: Publicar instalador verificado
+on:
+  push:
+    tags: ['publicar-beta1-win-*', 'publicar-beta1-mac-*']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: v0.1.0-beta.1
+    steps:
+      - name: Validar el origen y el contenido antes de adjuntar
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_NAME" == publicar-beta1-win-* ]]; then
+            run=49896931897
+            platform=Windows-x64
+            target=x86_64-pc-windows-msvc
+            ext=exe
+          else
+            run=49900598654
+            platform=Mac-Apple-Silicon
+            target=aarch64-apple-darwin
+            ext=dmg
+          fi
+          meta=$(gh api "repos/$GH_REPO/actions/runs/$run")
+          jq -e '.event=="push" and .path==".github/workflows/instaladores.yml"' <<<"$meta"
+          sha=$(jq -r .head_sha <<<"$meta")
+          changes=$(gh api "repos/$GH_REPO/compare/$TAG...$sha" --jq '.files[].filename')
+          test -z "$changes" || test "$changes" = ".github/workflows/instaladores.yml"
+          art=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts" | jq -ce --arg n "FR-ObstetriCare-$target" '.artifacts[]|select(.name==$n and .expired==false)')
+          id=$(jq -r .id <<<"$art")
+          digest=$(jq -r .digest <<<"$art")
+          gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > paquete.zip
+          echo "${digest#sha256:}  paquete.zip" | sha256sum -c
+          name="FR-ObstetriCare-$platform.$ext"
+          test "$(unzip -Z1 paquete.zip | grep -c "\.$ext$")" = 1
+          unzip -p paquete.zip "*.$ext" > "$name"
+          file "$name"
+          if [[ $ext == exe ]]; then
+            test "$(head -c 2 "$name")" = MZ
+          else
+            test "$(tail -c 512 "$name" | head -c 4)" = koly
+          fi
+          sha256sum "$name"
+          gh release upload "$TAG" "$name"
