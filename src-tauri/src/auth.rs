@@ -129,7 +129,11 @@ impl Session {
         if admin {
             d["audit_log"]=json!(sqlx::query_scalar::<_,String>("SELECT json_object('id',id,'action',action,'user',created_by,'table_name',table_name,'record_id',record_id,'date',created_at) FROM audit_log ORDER BY id DESC").fetch_all(&mut self.c).await.map_err(|_|"Error de auditoría")?.iter().filter_map(|s|serde_json::from_str::<Value>(s).ok()).collect::<Vec<_>>());
         } else {
-            d["clinic"] = json!([]);
+            for clinic in d["clinic"].as_array_mut().unwrap() {
+                for k in ["certificate", "backup", "environment"] {
+                    clinic.as_object_mut().unwrap().remove(k);
+                }
+            }
             if self.role == "Recepción" {
                 for t in [
                     "clinical_notes",
@@ -160,6 +164,17 @@ impl Session {
         }
         d["session"] = json!([{"id":self.uid,"role":self.role}]);
         Ok(d)
+    }
+    pub async fn attachment(&mut self, id: String) -> Result<String> {
+        self.check()?;
+        if self.role == "Recepción" {
+            return Err("Sin permiso".into());
+        }
+        sqlx::query_scalar("SELECT json_extract(data,'$.content') FROM files WHERE id=?")
+            .bind(id)
+            .fetch_one(&mut self.c)
+            .await
+            .map_err(|_| "Archivo no disponible".into())
     }
     pub async fn store(&mut self, mut batch: Vec<(String, Value)>) -> Result<()> {
         self.check()?;
@@ -199,6 +214,22 @@ impl Session {
                     > 0
             {
                 return Err("Solo creación de pacientes".into());
+            }
+            if t == "clinical_notes" && v["void_reason"].is_string() {
+                let envelope =
+                    sqlx::query_scalar::<_, String>("SELECT password_hash FROM users WHERE id=?")
+                        .bind(&self.uid)
+                        .fetch_one(&mut self.c)
+                        .await
+                        .map_err(|_| DENIED)?;
+                if v["void_reason"].as_str().unwrap_or("").trim().is_empty()
+                    || !v["previous_version_id"].is_string()
+                    || unwrap(v["signature"].as_str().unwrap_or(""), &envelope)? != self.key
+                {
+                    return Err("Firma o motivo inválido".into());
+                }
+                v.as_object_mut().ok_or(DENIED)?.remove("signature");
+                v["signed_by"] = json!(self.uid);
             }
             if t == "users" {
                 if pending.is_some() {

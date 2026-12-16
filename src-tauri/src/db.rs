@@ -84,8 +84,13 @@ pub async fn open(path: &Path, password: &str) -> Result<SqliteConnection> {
 pub async fn snapshot(c: &mut SqliteConnection) -> Result<Value> {
     let mut out = json!({});
     for &(t, _) in TABLES {
+        let projection = if t == "files" {
+            "json_remove(data,'$.content') AS data"
+        } else {
+            "data"
+        };
         let rows = sqlx::query(&format!(
-            "SELECT id,created_at,data FROM {t} ORDER BY rowid"
+            "SELECT id,created_at,{projection} FROM {t} ORDER BY rowid"
         ))
         .fetch_all(&mut *c)
         .await

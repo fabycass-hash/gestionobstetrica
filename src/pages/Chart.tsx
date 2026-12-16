@@ -1,3 +1,4 @@
+import {invoke} from "@tauri-apps/api/core"
 import {
   clinical,
   gyn,
@@ -278,7 +279,7 @@ function Editor({
   );
 }
 export function Chart({ pid, initial }: { pid: string; initial: string }) {
-  const { db, edit, go, put } = useApp();
+  const { db, edit, go, put } = useApp(); const [cancel,voidNote]=useState<Row>()
   const p = db.patients.find((p) => p.id === pid)!;
   const [tab, select] = useState(initial || "clinical_notes");
   const [editor, show] = useState<{ table: string; base?: Row }>();
@@ -382,6 +383,7 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
         <button onClick={() => show({ table: tab })}>+ {actions[tab]}</button>
       </header>
       {tab === "prenatal_controls" && <Trends rows={rows.map((x) => x.r)} />}
+      {cancel&&<Modal title="Anular nota sin eliminar el original" close={()=>voidNote(undefined)}><Form fields={[["void_reason","Motivo","area"],["signature","Firmar con tu contraseña","password"]]} submit={async v=>{await put(["clinical_notes",{...v,previous_version_id:cancel.id,patient_id:pid,date:today(),soap_s:"Anulación",soap_o:"—",soap_a:v.void_reason,soap_p:"—"}]);voidNote(undefined)}}/></Modal>}
       {!rows.length && <section>Sin registros.</section>}
       {rows.map(({ t, r }) => (
         <section key={r.id}>
@@ -441,15 +443,17 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
                   <b>{label}</b> · {r[k]}
                 </p>
               ))}
-              {!db.clinical_notes.some(
+              {r.void_reason&&<p role="alert">Anulación firmada · {r.void_reason}</p>}
+              {!r.void_reason&&!db.clinical_notes.some(
                 (n) => n.previous_version_id === r.id,
               ) && (
+                <><button className="ghost write" onClick={()=>voidNote(r)}>Anular</button>
                 <button
                   className="ghost write"
                   onClick={() => show({ table: t, base: r })}
                 >
                   Nueva versión
-                </button>
+                </button></>
               )}
             </>
           ) : (
@@ -490,15 +494,7 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
               )}
               {t === "files" && (
                 <button
-                  onClick={() =>
-                    download(
-                      Uint8Array.from(atob(r.content.split(",")[1]), (c) =>
-                        c.charCodeAt(0),
-                      ),
-                      r.ext,
-                    ).catch(alert)
-                  }
-                >
+                  onClick={()=>invoke<string>("attachment",{id:r.id}).then(data=>download(Uint8Array.from(atob(data.split(",")[1]),c=>c.charCodeAt(0)),r.ext)).catch(alert)}>
                   Exportar
                 </button>
               )}

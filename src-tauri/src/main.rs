@@ -7,8 +7,14 @@ use tokio::sync::Mutex;
 type Store = Mutex<Option<auth::Session>>;
 
 #[tauri::command]
-fn exists(app:AppHandle,demo:bool)->db::Result<bool>{
- Ok(app.path().app_data_dir().map_err(|_|"Ruta no disponible")?.join(if demo{"demo"}else{"clinica"}).join("data.db").exists())
+fn exists(app: AppHandle, demo: bool) -> db::Result<bool> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|_| "Ruta no disponible")?
+        .join(if demo { "demo" } else { "clinica" })
+        .join("data.db")
+        .exists())
 }
 #[tauri::command]
 async fn unlock(
@@ -29,6 +35,19 @@ async fn unlock(
         password,
     )
     .await?;
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn fr_touch() -> i32;
+        }
+        if tauri::async_runtime::spawn_blocking(|| unsafe { fr_touch() })
+            .await
+            .map_err(|_| "Error de Touch ID")?
+            == 0
+        {
+            return Err("Touch ID no autorizado".into());
+        }
+    }
     let data = session.view().await?;
     *guard = Some(session);
     Ok(data)
@@ -59,6 +78,12 @@ async fn heartbeat(state: State<'_, Store>, backup: bool) -> db::Result<()> {
         s.active = std::time::Instant::now()
     }
     Ok(())
+}
+#[tauri::command]
+async fn attachment(state: State<'_, Store>, id: String) -> db::Result<String> {
+    let mut guard = state.lock().await;
+    let s = guard.as_mut().ok_or("Sesión cerrada")?;
+    s.attachment(id).await
 }
 #[tauri::command]
 async fn export_file(
@@ -99,10 +124,12 @@ fn main() {
     tauri::Builder::default()
         .manage(Store::default())
         .invoke_handler(tauri::generate_handler![
-            exists,unlock,
+            exists,
+            unlock,
             lock,
             save,
             heartbeat,
+            attachment,
             export_file
         ])
         .run(tauri::generate_context!())
