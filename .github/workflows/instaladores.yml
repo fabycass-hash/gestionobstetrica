@@ -10,17 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2022]
-        exclude: ${{ fromJSON(startsWith(github.ref_name, 'build-mac-') && '[{"os":"windows-2022"}]' || startsWith(github.ref_name, 'build-win-') && '[{"os":"macos-26"}]' || '[]') }}
-        include:
-          - os: macos-26
-            target: aarch64-apple-darwin
-            bundle: dmg
-            file: dmg/*.dmg
-          - os: windows-2022
-            target: x86_64-pc-windows-msvc
-            bundle: nsis
-            file: nsis/*.exe
+        os: ${{ fromJSON(startsWith(github.ref_name, 'build-mac-') && '["macos-26"]' || startsWith(github.ref_name, 'build-win-') && '["windows-2022"]' || '["macos-26","windows-2022"]') }}
+    env:
+      TARGET: ${{ matrix.os == 'macos-26' && 'aarch64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
+      BUNDLE: ${{ matrix.os == 'macos-26' && 'dmg' || 'nsis' }}
+      FILE: ${{ matrix.os == 'macos-26' && 'dmg/*.dmg' || 'nsis/*.exe' }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +22,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: rustup target add ${{ matrix.target }}
+      - run: rustup target add ${{ env.TARGET }}
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -38,9 +32,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+      - run: npm run tauri build -- --target ${{ env.TARGET }} --bundles ${{ env.BUNDLE }}
       - uses: actions/upload-artifact@v4
         with:
-          name: FR-ObstetriCare-${{ matrix.target }}
-          path: src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.file }}
+          name: FR-ObstetriCare-${{ env.TARGET }}
+          path: src-tauri/target/${{ env.TARGET }}/release/bundle/${{ env.FILE }}
           if-no-files-found: error
