@@ -1,0 +1,25 @@
+name: Pruebas de navegador y sincronización
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'web/**', 'index.html', 'public/**', '.github/workflows/web.yml']
+permissions:
+  contents: read
+jobs:
+  navegadores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:web
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit chromium
+      - run: node web/mobile.mjs
+      - run: BROWSER=webkit node web/mobile.mjs

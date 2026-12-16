@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "start": "node web/server.mjs",
+    "test:web": "node --test web/spec.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

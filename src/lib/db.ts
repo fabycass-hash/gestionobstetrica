@@ -1,3 +1,4 @@
+import { web, downloadBlob } from "./portal";
 import { invoke } from "@tauri-apps/api/core";
 import { add, today } from "./calculators";
 export type Row = Record<string, string> & { id: string };
@@ -95,6 +96,18 @@ export async function unlock(
 export async function download(bytes: Uint8Array, ext: string) {
   if (!confirm("Se guardará una copia sin cifrar en Descargas. ¿Continuar?"))
     return;
+  if (web)
+    return downloadBlob(
+      new Blob([new Uint8Array(bytes)], {
+        type:
+          ext === "pdf"
+            ? "application/pdf"
+            : ext === "csv"
+              ? "text/csv"
+              : "image/" + (ext === "jpg" ? "jpeg" : ext),
+      }),
+      ext,
+    );
   const name = await invoke("export_file", { bytes: Array.from(bytes), ext });
   alert("Guardado en Descargas: " + name);
 }

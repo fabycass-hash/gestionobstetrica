@@ -1,3 +1,5 @@
+import { WebAccount } from "../components/WebAccount";
+import { web } from "../lib/portal";
 import { Transfer } from "../components/Transfer";
 import { Builder } from "../components/Follow";
 import { useState } from "react";
@@ -64,21 +66,22 @@ export function Settings() {
   const [kind, choose] = useState("");
   return (
     <>
-      <Transfer />
+      {web ? <WebAccount /> : <Transfer />}
       {Object.entries(groups).map(([t, [title]]) => (
         <section key={t}>
           <header>
             <h2>{title}</h2>
-            {(t !== "clinic" || !db.clinic.length) && (
-              <button
-                onClick={() => {
-                  choose("");
-                  edit([t]);
-                }}
-              >
-                Agregar
-              </button>
-            )}
+            {!(web && t === "users") &&
+              (t !== "clinic" || !db.clinic.length) && (
+                <button
+                  onClick={() => {
+                    choose("");
+                    edit([t]);
+                  }}
+                >
+                  Agregar
+                </button>
+              )}
           </header>
           {db[t].map((r) => (
             <button
@@ -140,7 +143,9 @@ export function Settings() {
             initial={target[1]}
             fields={[
               ...groups[target[0]][1].filter(
-                ([k]) => !(target[1] && k === "login"),
+                ([k]) =>
+                  !(target[1] && k === "login") &&
+                  !(web && ["backup", "role"].includes(k)),
               ),
               ...(target[0] === "users" && !target[1]
                 ? [

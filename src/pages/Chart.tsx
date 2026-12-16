@@ -1,5 +1,5 @@
 import { RichText } from "../components/RichText";
-import { invoke } from "@tauri-apps/api/core";
+import { attachment } from "../lib/portal";
 import {
   clinical,
   gyn,
@@ -569,7 +569,7 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
               {t === "files" && (
                 <button
                   onClick={() =>
-                    invoke<string>("attachment", { id: r.id })
+                    attachment(r.id)
                       .then((data) =>
                         download(
                           Uint8Array.from(atob(data.split(",")[1]), (c) =>

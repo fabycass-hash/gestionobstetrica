@@ -5,3 +5,11 @@ gen/
 *.db*
 .env*
 .DS_Store
+
+# Datos privados y claves de despliegue
+*.pem
+*.frc
+*.key
+private/
+backups/
+test-results/

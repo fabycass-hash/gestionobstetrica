@@ -1,4 +1,6 @@
-import { DesktopAccess as Access } from "./components/DesktopAccess";
+import { WebAccess } from "./components/WebAccess";
+import { web, request, saveRemote, signout } from "./lib/portal";
+import { DesktopAccess } from "./components/DesktopAccess";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -12,10 +14,10 @@ import {
   LogOut,
   Calculator,
   Search,
-  ShieldCheck,
+  Menu,
   UserPlus,
 } from "lucide-react";
-import { close, save, unlock, type DB, type Row } from "./lib/db";
+import { close, save, type DB, type Row } from "./lib/db";
 import { Context } from "./components/ui";
 import Panel from "./components/Calculator";
 import { Dashboard, Patients, PatientForm } from "./pages/Patients";
@@ -25,6 +27,7 @@ import { Settings } from "./pages/Settings";
 import { Agenda } from "./pages/Agenda";
 import logo from "../logo.svg";
 import "./style.css";
+const Access = web ? WebAccess : DesktopAccess;
 const pages = {
   Inicio: LayoutDashboard,
   Agenda: CalendarDays,
@@ -49,13 +52,58 @@ function App() {
     [tab, tabs] = useState(""),
     [query, setQuery] = useState(""),
     [form, show] = useState<Row | null>(),
-    [panel, toggle] = useState(true);
+    [panel, toggle] = useState(() => innerWidth >= 1060),
+    [menu, openMenu] = useState(false),
+    [warning, warn] = useState("");
+  const revision = db?.session[0].revision,
+    plan = db?.session[0].plan;
+  useEffect(() => {
+    if (!web || !revision) return;
+    let live = true;
+    async function refresh() {
+      if (document.hidden || document.querySelector(".overlay")) return;
+      try {
+        const d = await request<DB | null>(
+          "updates?rev=" + revision + "&plan=" + encodeURIComponent(plan || ""),
+        );
+        if (!live) return;
+        warn("");
+        if (d && !document.querySelector(".overlay"))
+          update((old) => (old?.session[0].revision === revision ? d : old));
+      } catch {
+        if (live)
+          warn(
+            "Sin sincronización. Revisa tu conexión. Los cambios no confirmados no están guardados.",
+          );
+      }
+    }
+    const timer = setInterval(refresh, 5000);
+    window.addEventListener("refresh-data", refresh);
+    window.addEventListener("focus", refresh);
+    function end() {
+      update(undefined);
+      setQuery("");
+      show(undefined);
+      openMenu(false);
+      warn("");
+      go("Inicio");
+    }
+    window.addEventListener("session-end", end);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("refresh-data", refresh);
+      window.removeEventListener("session-end", end);
+    };
+  }, [revision, plan]);
   const role = db?.session[0].role,
     read = role === "Lectura",
     front = role === "Recepción",
     admin = role === "Admin";
   function go(name: string, p = "", t = "") {
     if (front && name === "Ficha") return;
+    openMenu(false);
     select(p);
     tabs(t);
     set(name);
@@ -66,7 +114,8 @@ function App() {
     go("Inicio");
     show(undefined);
     setQuery("");
-    close().catch(alert);
+    warn("");
+    (web ? signout() : close()).catch(() => {});
   }
   function search() {
     go("Pacientes");
@@ -77,7 +126,13 @@ function App() {
     let last = Date.now(),
       ping = last;
     const beat = (backup: boolean) =>
-      invoke("heartbeat", { backup }).catch((e) => {
+      (web
+        ? backup
+          ? Promise.resolve()
+          : request("heartbeat", {})
+        : invoke("heartbeat", { backup })
+      ).catch((e) => {
+        if (web) return;
         if (String(e) === "Sesión cerrada") exit();
         else alert(String(e));
       });
@@ -139,7 +194,9 @@ function App() {
       value={{
         db,
         put: async (...entries) => {
-          const d = await save(entries);
+          const d = web
+            ? await saveRemote(entries, Number(revision))
+            : await save(entries);
           update((old) => (old ? d : old));
         },
         go,
@@ -149,7 +206,23 @@ function App() {
       }}
     >
       <div className={"shell " + (read ? "readonly" : "")}>
-        <nav>
+        <div className="compact">
+          <button aria-label="Menú" onClick={() => openMenu(!menu)}>
+            <Menu />
+          </button>
+          <Brand />
+          <button aria-label="Calculadora" onClick={() => toggle(!panel)}>
+            <Calculator />
+          </button>
+        </div>
+        {menu && (
+          <button
+            className="shade"
+            aria-label="Cerrar menú"
+            onClick={() => openMenu(false)}
+          />
+        )}
+        <nav className={menu ? "opened" : ""}>
           <Brand />
           <div className="mt-10 grid gap-2">
             {Object.entries(pages)
@@ -203,6 +276,15 @@ function App() {
         </nav>
         <main>
           <div className="content">
+            {web && warning && <p role="alert">{warning}</p>}
+            {web && !warning && (
+              <p className="muted">
+                Cuenta web · {plan} ·{" "}
+                {db.session[0].revision === "1"
+                  ? "Sin registros nuevos"
+                  : "Versión " + revision}
+              </p>
+            )}
             <header>
               <div>
                 <p className="muted capitalize">
@@ -234,7 +316,7 @@ function App() {
                   </button>
                 )}
                 {!panel && (
-                  <button onClick={() => toggle(true)}>
+                  <button className="wideCalc" onClick={() => toggle(true)}>
                     <Calculator />
                   </button>
                 )}
@@ -255,7 +337,7 @@ function App() {
             )}
           </div>
         </main>
-        <div hidden={!panel}>
+        <div className="calcWrap" hidden={!panel}>
           <Panel toggle={() => toggle(false)} />
         </div>
         {form !== undefined && (
