@@ -73,7 +73,7 @@ pub async fn open(path: &Path, password: &str) -> Result<SqliteConnection> {
             .await
             .map_err(error)?;
     }
-    sqlx::raw_sql(include_str!("audit.sql"))
+    sqlx::query(include_str!("audit.sql"))
         .execute(&mut *tx)
         .await
         .map_err(error)?;
