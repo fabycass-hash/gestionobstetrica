@@ -2,7 +2,7 @@ name: Instaladores de escritorio
 on:
   workflow_dispatch:
   push:
-    tags: ["v*", "build-mac-*", "build-win-*"]
+    tags: ["v*", "build-mac-*", "build-win-*", "build-intel-mac-*"]
 permissions:
   contents: read
 jobs:
@@ -10,11 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(startsWith(github.ref_name, 'build-mac-') && '["macos-26"]' || startsWith(github.ref_name, 'build-win-') && '["windows-2022"]' || '["macos-26","windows-2022"]') }}
+        os: ${{ fromJSON(startsWith(github.ref_name, 'build-intel-mac-') && '["macos-15-intel"]' || startsWith(github.ref_name, 'build-mac-') && '["macos-26"]' || startsWith(github.ref_name, 'build-win-') && '["windows-2022"]' || '["macos-26","windows-2022"]') }}
     env:
-      TARGET: ${{ matrix.os == 'macos-26' && 'aarch64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
-      BUNDLE: ${{ matrix.os == 'macos-26' && 'dmg' || 'nsis' }}
-      FILE: ${{ matrix.os == 'macos-26' && 'dmg/*.dmg' || 'nsis/*.exe' }}
+      TARGET: ${{ startsWith(matrix.os, 'macos-') && 'aarch64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
+      BUNDLE: ${{ startsWith(matrix.os, 'macos-') && 'dmg' || 'nsis' }}
+      FILE: ${{ startsWith(matrix.os, 'macos-') && 'dmg/*.dmg' || 'nsis/*.exe' }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
