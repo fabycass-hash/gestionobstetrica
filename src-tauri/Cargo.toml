@@ -1,0 +1,16 @@
+[package]
+name="fr-obstetricare"
+version="0.1.0"
+edition="2021"
+
+[build-dependencies]
+tauri-build="2"
+
+[dependencies]
+tauri="2"
+serde_json="1"
+sqlx={version="0.8.6",default-features=false,features=["sqlite","runtime-tokio"]}
+libsqlite3-sys={version="0.30.1",features=["bundled-sqlcipher-vendored-openssl"]}
+tokio={version="1",features=["sync","macros","rt"]}
+[profile.dev]
+debug=0
