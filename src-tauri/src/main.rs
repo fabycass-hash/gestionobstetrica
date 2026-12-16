@@ -1,37 +1,43 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod auth;
 mod db;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex;
-type Store = Mutex<Option<sqlx::SqliteConnection>>;
+type Store = Mutex<Option<auth::Session>>;
 
+#[tauri::command]
+fn exists(app:AppHandle,demo:bool)->db::Result<bool>{
+ Ok(app.path().app_data_dir().map_err(|_|"Ruta no disponible")?.join(if demo{"demo"}else{"clinica"}).join("data.db").exists())
+}
 #[tauri::command]
 async fn unlock(
     app: AppHandle,
     state: State<'_, Store>,
     password: String,
+    login: String,
     demo: bool,
 ) -> db::Result<Value> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|_| "Directorio no disponible")?;
-    std::fs::create_dir_all(&dir).map_err(|_| "No se pudo crear la carpeta")?;
     let mut guard = state.lock().await;
-    let mut c = db::open(
-        &dir.join(if demo { "demo.db" } else { "clinica.db" }),
-        &password,
+    let mut session = auth::login(
+        dir.join(if demo { "demo" } else { "clinica" }),
+        login,
+        password,
     )
     .await?;
-    let data = db::snapshot(&mut c).await?;
-    *guard = Some(c);
+    let data = session.view().await?;
+    *guard = Some(session);
     Ok(data)
 }
 #[tauri::command]
 async fn lock(state: State<'_, Store>) -> db::Result<()> {
     use sqlx::Connection;
     if let Some(c) = state.lock().await.take() {
-        c.close().await.map_err(|_| "Error al cerrar")?
+        c.c.close().await.map_err(|_| "Error al cerrar")?
     }
     Ok(())
 }
@@ -39,18 +45,36 @@ async fn lock(state: State<'_, Store>) -> db::Result<()> {
 async fn save(state: State<'_, Store>, batch: Vec<(String, Value)>) -> db::Result<Value> {
     let mut guard = state.lock().await;
     let c = guard.as_mut().ok_or("Sesión cerrada")?;
-    db::save(c, batch).await?;
-    db::snapshot(c).await
+    c.store(batch).await?;
+    c.view().await
 }
 #[tauri::command]
-fn export_file(
+async fn heartbeat(state: State<'_, Store>, backup: bool) -> db::Result<()> {
+    let mut guard = state.lock().await;
+    let s = guard.as_mut().ok_or("Sesión cerrada")?;
+    s.check()?;
+    if backup {
+        s.backup().await?
+    } else {
+        s.active = std::time::Instant::now()
+    }
+    Ok(())
+}
+#[tauri::command]
+async fn export_file(
     app: AppHandle,
     state: State<'_, Store>,
     bytes: Vec<u8>,
     ext: String,
 ) -> db::Result<String> {
     use std::io::Write;
-    if state.blocking_lock().is_none() || !matches!(ext.as_str(), "pdf" | "jpg" | "png") {
+    if state
+        .lock()
+        .await
+        .as_ref()
+        .is_none_or(|s| s.check().is_err())
+        || !matches!(ext.as_str(), "pdf" | "jpg" | "png" | "csv")
+    {
         return Err("Exportación no permitida".into());
     }
     let name = format!(
@@ -74,7 +98,13 @@ fn export_file(
 fn main() {
     tauri::Builder::default()
         .manage(Store::default())
-        .invoke_handler(tauri::generate_handler![unlock, lock, save, export_file])
+        .invoke_handler(tauri::generate_handler![
+            exists,unlock,
+            lock,
+            save,
+            heartbeat,
+            export_file
+        ])
         .run(tauri::generate_context!())
         .expect("Error de inicio");
 }

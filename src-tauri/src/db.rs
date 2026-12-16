@@ -18,6 +18,7 @@ const TABLES: &[(&str, &str)] = &[
     ),
     ("prenatal_controls", "patient_id fur next_date"),
     ("gyne_controls", "patient_id next_date"),
+    ("exam_states", "patient_id"),
     ("exams", "patient_id"),
     ("prescriptions", "patient_id"),
     ("scales_results", "patient_id score date professional_id"),
@@ -133,11 +134,14 @@ pub async fn save(c: &mut SqliteConnection, batch: Vec<(String, Value)>) -> Resu
             _ => "",
         };
         sqlx::query(&format!("INSERT INTO {t}(id,data) VALUES (?,?){update}"))
-            .bind(id)
+            .bind(&id)
             .bind(v.to_string())
             .execute(&mut *tx)
             .await
             .map_err(error)?;
+        if t != "clinical_notes" {
+            sqlx::query("INSERT INTO audit_log(created_by,action,table_name,record_id) VALUES (?,'Guardado',?,?)").bind(v["actor"].as_str()).bind(&t).bind(&id).execute(&mut *tx).await.map_err(error)?;
+        }
     }
     tx.commit().await.map_err(error)
 }
@@ -186,10 +190,12 @@ mod tests {
             2
         );
         assert_eq!(
-            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM audit_log")
-                .fetch_one(&mut c)
-                .await
-                .unwrap(),
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM audit_log WHERE note_id IS NOT NULL"
+            )
+            .fetch_one(&mut c)
+            .await
+            .unwrap(),
             2
         );
         c.close().await.unwrap();

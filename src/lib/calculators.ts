@@ -45,7 +45,7 @@ export function naegele(start: string) {
 export const fiv = (date: string, embryo: 3 | 5, now = today()) =>
   fur(add(date, -14 - embryo), now);
 export function eco(start: string, date: string, days: number, now = today()) {
-  const corrected = days < 98 && Math.abs(diff(date, start) - days) > 7;
+  const corrected = Math.abs(diff(date, start) - days) > (days < 98 ? 7 : days < 196 ? 10 : 14);
   return { ...fur(corrected ? add(date, -days) : start, now), corrected };
 }
 export function beta(a: number, b: number) {

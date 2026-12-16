@@ -1,0 +1,336 @@
+use crate::db::{self, Result};
+use argon2::Argon2;
+use base64::{engine::general_purpose::STANDARD as B, Engine};
+use chacha20poly1305::{
+    aead::{rand_core::RngCore, Aead, OsRng},
+    ChaCha20Poly1305, KeyInit,
+};
+use serde_json::{json, Value};
+use sqlx::SqliteConnection;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+const DENIED: &str = "Usuario o contraseña incorrectos";
+fn random<const N: usize>() -> [u8; N] {
+    let mut b = [0; N];
+    OsRng.fill_bytes(&mut b);
+    b
+}
+fn cipher(pass: &str, salt: &[u8]) -> Result<ChaCha20Poly1305> {
+    let mut key = [0; 32];
+    Argon2::default()
+        .hash_password_into(pass.as_bytes(), salt, &mut key)
+        .map_err(|_| DENIED)?;
+    Ok(ChaCha20Poly1305::new((&key).into()))
+}
+fn wrap(pass: &str, key: &str) -> Result<String> {
+    if pass.chars().count() < 12 {
+        return Err("Contraseña mínima de 12 caracteres".into());
+    }
+    let salt = random::<16>();
+    let nonce = random::<12>();
+    let data = cipher(pass, &salt)?
+        .encrypt((&nonce).into(), key.as_bytes())
+        .map_err(|_| DENIED)?;
+    Ok(B.encode([&salt[..], &nonce[..], &data].concat()))
+}
+fn unwrap(pass: &str, text: &str) -> Result<String> {
+    let b = B.decode(text).map_err(|_| DENIED)?;
+    if b.len() < 44 {
+        return Err(DENIED.into());
+    }
+    let data = cipher(pass, &b[..16])?
+        .decrypt((&b[16..28]).into(), &b[28..])
+        .map_err(|_| DENIED)?;
+    String::from_utf8(data).map_err(|_| DENIED.into())
+}
+pub struct Session {
+    pub c: SqliteConnection,
+    dir: PathBuf,
+    key: String,
+    pub uid: String,
+    role: String,
+    pub active: std::time::Instant,
+}
+fn credential(dir: &Path, login: &str) -> Result<PathBuf> {
+    if login.is_empty()
+        || login.len() > 48
+        || !login
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    {
+        return Err("Usuario: usa minúsculas, números o guion bajo.".into());
+    }
+    Ok(dir.join(format!("login-{login}.key")))
+}
+fn write_new(path: &Path, data: &str) -> Result<()> {
+    use std::io::Write;
+    fs::File::create_new(path)
+        .and_then(|mut f| f.write_all(data.as_bytes()))
+        .map_err(|_| "No se pudo crear el acceso. Verifica el nombre de usuario.".into())
+}
+pub async fn login(dir: PathBuf, login: String, pass: String) -> Result<Session> {
+    fs::create_dir_all(&dir).map_err(|_| "Directorio no disponible")?;
+    let path = dir.join("data.db");
+    let file = credential(&dir, &login)?;
+    let first = !path.exists() && !file.exists();
+    let envelope = if first {
+        if login != "admin" {
+            return Err("Inicia primero como admin".into());
+        }
+        let text = wrap(&pass, &B.encode(random::<32>()))?;
+        write_new(&file, &text)?;
+        text
+    } else {
+        fs::read_to_string(file).map_err(|_| DENIED)?
+    };
+    let key = unwrap(&pass, &envelope)?;
+    let mut c = db::open(&path, &key).await?;
+    if login == "admin"
+        && sqlx::query_scalar::<_, i64>("SELECT count(*) FROM users")
+            .fetch_one(&mut c)
+            .await
+            .map_err(|_| DENIED)?
+            == 0
+    {
+        db::save(&mut c,vec![("users".into(),json!({"id":"admin","login":"admin","role":"Admin","name":"Profesional local","password_hash":envelope}))]).await?;
+    }
+    let (uid, role) = sqlx::query_as::<_, (String, String)>(
+        "SELECT id,role FROM users WHERE json_extract(data,'$.login')=? AND password_hash=?",
+    )
+    .bind(login)
+    .bind(envelope)
+    .fetch_one(&mut c)
+    .await
+    .map_err(|_| DENIED)?;
+    Ok(Session {
+        c,
+        dir,
+        key,
+        uid,
+        role,
+        active: std::time::Instant::now(),
+    })
+}
+impl Session {
+    pub fn check(&self) -> Result<()> {
+        if self.active.elapsed().as_secs() >= 1800 {
+            return Err("Sesión cerrada".into());
+        }
+        Ok(())
+    }
+    pub async fn view(&mut self) -> Result<Value> {
+        let mut d = db::snapshot(&mut self.c).await?;
+        let admin = self.role == "Admin";
+        for user in d["users"].as_array_mut().unwrap() {
+            user.as_object_mut().unwrap().remove("password_hash");
+        }
+        if admin {
+            d["audit_log"]=json!(sqlx::query_scalar::<_,String>("SELECT json_object('id',id,'action',action,'user',created_by,'table_name',table_name,'record_id',record_id,'date',created_at) FROM audit_log ORDER BY id DESC").fetch_all(&mut self.c).await.map_err(|_|"Error de auditoría")?.iter().filter_map(|s|serde_json::from_str::<Value>(s).ok()).collect::<Vec<_>>());
+        } else {
+            d["clinic"] = json!([]);
+            if self.role == "Recepción" {
+                for t in [
+                    "clinical_notes",
+                    "prenatal_controls",
+                    "gyne_controls",
+                    "exams",
+                    "prescriptions",
+                    "scales_results",
+                    "files",
+                    "templates",
+                    "exam_states",
+                ] {
+                    d[t] = json!([])
+                }
+                for p in d["patients"].as_array_mut().unwrap() {
+                    for k in ["allergies", "history", "blood_type"] {
+                        p.as_object_mut().unwrap().remove(k);
+                    }
+                }
+            } else {
+                d["invoices"] = json!([]);
+                d["services"] = json!([]);
+                d["appointments"]
+                    .as_array_mut()
+                    .unwrap()
+                    .retain(|r| r["professional_id"] == self.uid);
+            }
+        }
+        d["session"] = json!([{"id":self.uid,"role":self.role}]);
+        Ok(d)
+    }
+    pub async fn store(&mut self, mut batch: Vec<(String, Value)>) -> Result<()> {
+        self.check()?;
+        let mut pending = None;
+        for (t, v) in &mut batch {
+            let allowed = match self.role.as_str() {
+                "Admin" => true,
+                "Profesional" => !matches!(
+                    t.as_str(),
+                    "users" | "clinic" | "invoices" | "templates" | "services"
+                ),
+                "Recepción" => matches!(t.as_str(), "patients" | "appointments" | "invoices"),
+                _ => false,
+            };
+            if !allowed {
+                return Err("Sin permiso".into());
+            }
+            if t == "appointments" && self.role == "Profesional" {
+                let owner = sqlx::query_scalar::<_, String>(
+                    "SELECT professional_id FROM appointments WHERE id=?",
+                )
+                .bind(v["id"].as_str())
+                .fetch_optional(&mut self.c)
+                .await
+                .map_err(|_| DENIED)?;
+                if owner.is_some_and(|s| s != self.uid) || v["professional_id"] != self.uid {
+                    return Err("Solo agenda propia".into());
+                }
+            }
+            if t == "patients"
+                && self.role == "Recepción"
+                && sqlx::query_scalar::<_, i64>("SELECT count(*) FROM patients WHERE id=?")
+                    .bind(v["id"].as_str())
+                    .fetch_one(&mut self.c)
+                    .await
+                    .map_err(|_| DENIED)?
+                    > 0
+            {
+                return Err("Solo creación de pacientes".into());
+            }
+            if t == "users" {
+                if pending.is_some() {
+                    return Err("Un usuario por operación".into());
+                }
+                let login = v["login"].as_str().ok_or(DENIED)?;
+                let file = credential(&self.dir, login)?;
+                if v["id"] == "admin" && (login != "admin" || v["role"] != "Admin") {
+                    return Err("No se puede cambiar el acceso principal".into());
+                }
+                let previous = sqlx::query_scalar::<_, String>(
+                    "SELECT password_hash FROM users WHERE id=? AND json_extract(data,'$.login')=?",
+                )
+                .bind(v["id"].as_str())
+                .bind(login)
+                .fetch_optional(&mut self.c)
+                .await
+                .map_err(|_| DENIED)?;
+                let envelope = if let Some(text) = previous {
+                    text
+                } else {
+                    if file.exists() {
+                        return Err("El usuario ya existe".into());
+                    }
+                    let text = wrap(v["password"].as_str().unwrap_or(""), &self.key)?;
+                    pending = Some((file, text.clone()));
+                    text
+                };
+                v.as_object_mut().ok_or(DENIED)?.remove("password");
+                v["password_hash"] = json!(envelope);
+            }
+            v["actor"] = json!(self.uid);
+            if t == "clinical_notes" {
+                v["created_by"] = json!(self.uid)
+            }
+            if self.role == "Profesional" && t != "patients" {
+                v["professional_id"] = json!(self.uid)
+            }
+        }
+        if let Some((file, data)) = &pending {
+            write_new(file, data)?
+        }
+        let result = db::save(&mut self.c, batch).await;
+        if result.is_err() {
+            if let Some((file, _)) = pending {
+                let _ = fs::remove_file(file);
+            }
+        }
+        result
+    }
+    pub async fn backup(&mut self) -> Result<()> {
+        self.check()?;
+        let dest = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT json_extract(data,'$.backup') FROM clinic LIMIT 1",
+        )
+        .fetch_optional(&mut self.c)
+        .await
+        .map_err(|_| "Error de configuración")?
+        .flatten()
+        .unwrap_or_default();
+        let root = if dest.is_empty() {
+            self.dir.join("respaldos")
+        } else {
+            PathBuf::from(dest)
+        };
+        if !root.is_absolute() {
+            return Err("Usa una ruta absoluta para respaldos".into());
+        }
+        let target = root.join(format!(
+            "FR-{}-{}",
+            self.dir.file_name().unwrap().to_string_lossy(),
+            chrono::Local::now().date_naive()
+        ));
+        if target.exists() {
+            return Ok(());
+        }
+        let tmp = target.with_extension("partial");
+        fn copy(dir: &Path, tmp: &Path, target: &Path) -> std::io::Result<()> {
+            fs::create_dir_all(tmp)?;
+            for entry in fs::read_dir(dir)? {
+                let p = entry?.path();
+                if p.extension().is_some_and(|s| s == "key" || s == "db") {
+                    fs::copy(&p, tmp.join(p.file_name().unwrap()))?;
+                }
+            }
+            fs::rename(tmp, target)
+        }
+        sqlx::query("BEGIN IMMEDIATE")
+            .execute(&mut self.c)
+            .await
+            .map_err(|_| "Base ocupada")?;
+        let result = copy(&self.dir, &tmp, &target);
+        sqlx::query("ROLLBACK")
+            .execute(&mut self.c)
+            .await
+            .map_err(|_| "Error al finalizar copia")?;
+        result.map_err(|_| "Error de respaldo. Verifica la carpeta de destino.".into())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn permissions_and_restore() {
+        let dir = std::env::temp_dir().join(format!("fr-{}", u64::from_le_bytes(random())));
+        let pass = "contraseña de prueba";
+        let mut a = login(dir.clone(), "admin".into(), pass.into())
+            .await
+            .unwrap();
+        a.store(vec![(
+            "users".into(),
+            json!({"id":"r","name":"Consulta","login":"lectura","role":"Lectura","password":pass}),
+        )])
+        .await
+        .unwrap();
+        assert!(a.view().await.unwrap()["users"][0]["password_hash"].is_null());
+        a.backup().await.unwrap();
+        let path = fs::read_dir(dir.join("respaldos"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let mut r = login(path, "lectura".into(), pass.into()).await.unwrap();
+        assert!(r
+            .store(vec![("patients".into(), json!({"id":"x","rut":"demo"}))])
+            .await
+            .is_err());
+        r.active -= std::time::Duration::from_secs(1801);
+        assert!(r.check().is_err());
+        drop(r);
+        drop(a);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
