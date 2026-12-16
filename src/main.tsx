@@ -1,3 +1,4 @@
+import { DesktopAccess as Access } from "./components/DesktopAccess";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -37,101 +38,6 @@ function Brand() {
     <div className="brand">
       <img src={logo} width={42} />
       FR-ObstetriCare
-    </div>
-  );
-}
-function Access({ enter }: { enter: (d: DB, demo: boolean) => void }) {
-  const [demo, choose] = useState(false),
-    [exists, set] = useState<boolean>(),
-    [busy, wait] = useState(false),
-    [err, error] = useState("");
-  useEffect(() => {
-    let live = true;
-    set(undefined);
-    error("");
-    invoke<boolean>("exists", { demo })
-      .then((x) => live && set(x))
-      .catch(() =>
-        error("Abre la aplicación de escritorio para acceder a los datos."),
-      );
-    return () => {
-      live = false;
-    };
-  }, [demo]);
-  return (
-    <div className="access">
-      <section>
-        <Brand />
-        <div className="flex gap-2 my-6">
-          {["Clínica", "Demostración"].map((x, i) => (
-            <button
-              key={x}
-              disabled={busy}
-              className={"flex-1 " + (!!i !== demo ? "ghost" : "")}
-              onClick={() => choose(!!i)}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
-        <h2>{exists ? "Iniciar sesión" : "Crear acceso local"}</h2>
-        <p className="mt-2 muted">
-          {demo
-            ? "Base independiente con tres pacientes ficticias."
-            : "Tus datos se guardan cifrados en este equipo."}
-        </p>
-        <form
-          key={String(demo) + exists}
-          className="grid gap-4 mt-5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const v = new FormData(e.currentTarget),
-              pass = String(v.get("pass"));
-            if (!exists && pass !== v.get("repeat"))
-              return error("Las contraseñas no coinciden.");
-            wait(true);
-            error("");
-            try {
-              enter(await unlock(pass, demo, String(v.get("login"))), demo);
-            } catch (e) {
-              error(String(e));
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          <label>
-            Usuario
-            <input
-              name="login"
-              defaultValue="admin"
-              required
-              readOnly={!exists}
-            />
-          </label>
-          <label>
-            Contraseña
-            <input
-              type="password"
-              name="pass"
-              minLength={12}
-              required
-              placeholder="Mínimo 12 caracteres"
-            />
-          </label>
-          {!exists && (
-            <label>
-              Confirmar contraseña
-              <input type="password" name="repeat" required />
-            </label>
-          )}
-          {err && <p role="alert">{err}</p>}
-          <button disabled={busy || exists === undefined}>
-            <ShieldCheck />
-            {busy ? "Abriendo…" : exists ? "Ingresar" : "Crear y entrar"}
-          </button>
-        </form>
-      </section>
     </div>
   );
 }
@@ -279,7 +185,15 @@ function App() {
           <div className="mt-auto">
             <b>{me.name}</b>
             <p>
-              {role} · {demo ? "Demo" : "Clínica"}
+              {role} · {demo ? "Demo" : db.session[0].plan}
+              {Number(db.session[0].expires) > 0 && (
+                <span className="block">
+                  Hasta{" "}
+                  {new Date(Number(db.session[0].expires)).toLocaleString(
+                    "es-CL",
+                  )}
+                </span>
+              )}
             </p>
             <button className="mt-4" onClick={exit}>
               <LogOut />
@@ -298,6 +212,12 @@ function App() {
                     month: "long",
                   })}
                 </p>
+                {db.session[0].plan === "Vencido" && (
+                  <p role="alert">
+                    Acceso vencido. Conservas la consulta y exportación. Renueva
+                    con tu licencia anual.
+                  </p>
+                )}
                 <h1>{page === "Ficha" ? "Ficha clínica" : page}</h1>
               </div>
               <div className="flex gap-2">

@@ -25,7 +25,7 @@ fn cipher(pass: &str, salt: &[u8]) -> Result<ChaCha20Poly1305> {
     Ok(ChaCha20Poly1305::new((&key).into()))
 }
 fn wrap(pass: &str, key: &str) -> Result<String> {
-    if pass.chars().count() < 12 {
+    if pass.chars().count() < 9 {
         return Err("Contraseña mínima de 12 caracteres".into());
     }
     let salt = random::<16>();
@@ -51,14 +51,15 @@ pub struct Session {
     key: String,
     pub uid: String,
     role: String,
+    until: i64,
     pub active: std::time::Instant,
 }
 fn credential(dir: &Path, login: &str) -> Result<PathBuf> {
     if login.is_empty()
         || login.len() > 48
-        || !login
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        || !login.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.' || b == b'-'
+        })
     {
         return Err("Usuario: usa minúsculas, números o guion bajo.".into());
     }
@@ -70,14 +71,27 @@ fn write_new(path: &Path, data: &str) -> Result<()> {
         .and_then(|mut f| f.write_all(data.as_bytes()))
         .map_err(|_| "No se pudo crear el acceso. Verifica el nombre de usuario.".into())
 }
+#[cfg(test)]
 pub async fn login(dir: PathBuf, login: String, pass: String) -> Result<Session> {
+    access(dir, login, pass, false, String::new()).await
+}
+pub async fn access(
+    dir: PathBuf,
+    login: String,
+    pass: String,
+    personal: bool,
+    code: String,
+) -> Result<Session> {
     fs::create_dir_all(&dir).map_err(|_| "Directorio no disponible")?;
     let path = dir.join("data.db");
     let file = credential(&dir, &login)?;
     let first = !path.exists() && !file.exists();
     let envelope = if first {
-        if login != "admin" {
+        if !personal && login != "admin" {
             return Err("Inicia primero como admin".into());
+        }
+        if pass.chars().count() < 12 && !(personal && crate::license::exempt(&login)) {
+            return Err("Usa al menos 12 caracteres".into());
         }
         let text = wrap(&pass, &B.encode(random::<32>()))?;
         write_new(&file, &text)?;
@@ -87,15 +101,16 @@ pub async fn login(dir: PathBuf, login: String, pass: String) -> Result<Session>
     };
     let key = unwrap(&pass, &envelope)?;
     let mut c = db::open(&path, &key).await?;
-    if login == "admin"
+    if (personal || login == "admin")
         && sqlx::query_scalar::<_, i64>("SELECT count(*) FROM users")
             .fetch_one(&mut c)
             .await
             .map_err(|_| DENIED)?
             == 0
     {
-        db::save(&mut c,vec![("users".into(),json!({"id":"admin","login":"admin","role":"Admin","name":"Profesional local","password_hash":envelope}))]).await?;
+        db::save(&mut c,vec![("users".into(),json!({"id":"admin","login":login,"role":"Admin","name":if personal{login.as_str()}else{"Profesional local"},"password_hash":envelope}))]).await?;
     }
+    let until = crate::license::end(&mut c, &login, first, personal, &code).await?;
     let (uid, role) = sqlx::query_as::<_, (String, String)>(
         "SELECT id,role FROM users WHERE json_extract(data,'$.login')=? AND password_hash=?",
     )
@@ -110,6 +125,7 @@ pub async fn login(dir: PathBuf, login: String, pass: String) -> Result<Session>
         key,
         uid,
         role,
+        until,
         active: std::time::Instant::now(),
     })
 }
@@ -180,7 +196,15 @@ impl Session {
                     .retain(|r| r["professional_id"] == self.uid);
             }
         }
-        d["session"] = json!([{"id":self.uid,"role":self.role}]);
+        let plan = if self.until == 0 {
+            "Ilimitado"
+        } else if self.until <= chrono::Utc::now().timestamp_millis() {
+            "Vencido"
+        } else {
+            "Activo"
+        };
+        d["session"] =
+            json!([{"id":self.uid,"role":self.role,"plan":plan,"expires":self.until.to_string()}]);
         Ok(d)
     }
     pub async fn attachment(&mut self, id: String) -> Result<String> {
@@ -196,6 +220,11 @@ impl Session {
     }
     pub async fn store(&mut self, mut batch: Vec<(String, Value)>) -> Result<()> {
         self.check()?;
+        if self.until > 0 && self.until <= chrono::Utc::now().timestamp_millis() {
+            return Err(
+                "Acceso vencido. Tus datos siguen disponibles para consulta y exportación.".into(),
+            );
+        }
         let mut pending = None;
         for (t, v) in &mut batch {
             let allowed = match self.role.as_str() {
@@ -264,7 +293,7 @@ impl Session {
                 }
                 let login = v["login"].as_str().ok_or(DENIED)?;
                 let file = credential(&self.dir, login)?;
-                if v["id"] == "admin" && (login != "admin" || v["role"] != "Admin") {
+                if v["id"] == "admin" && v["role"] != "Admin" {
                     return Err("No se puede cambiar el acceso principal".into());
                 }
                 let previous = sqlx::query_scalar::<_, String>(
@@ -275,11 +304,17 @@ impl Session {
                 .fetch_optional(&mut self.c)
                 .await
                 .map_err(|_| DENIED)?;
+                if v["id"] == "admin" && previous.is_none() {
+                    return Err("Usuario principal inmutable".into());
+                }
                 let envelope = if let Some(text) = previous {
                     text
                 } else {
                     if file.exists() {
                         return Err("El usuario ya existe".into());
+                    }
+                    if v["password"].as_str().unwrap_or("").chars().count() < 12 {
+                        return Err("Usa al menos 12 caracteres".into());
                     }
                     let text = wrap(v["password"].as_str().unwrap_or(""), &self.key)?;
                     pending = Some((file, text.clone()));
@@ -448,6 +483,38 @@ mod tests {
         assert!(r.check().is_err());
         drop(r);
         drop(a);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod personal_tests {
+    use super::*;
+    #[tokio::test]
+    async fn trial_reopen_and_expiration() {
+        let dir = std::env::temp_dir().join(format!("fr-trial-{}", u64::from_le_bytes(random())));
+        let name = "uno.dos".to_string();
+        let pass = "contraseña para pruebas".to_string();
+        let mut a = access(dir.clone(), name.clone(), pass.clone(), true, String::new())
+            .await
+            .unwrap();
+        let end = a.until;
+        assert!(end > chrono::Utc::now().timestamp_millis());
+        assert_eq!(a.view().await.unwrap()["users"][0]["login"], name);
+        a.until = 1;
+        assert!(a
+            .store(vec![("services".into(), json!({"id":"test"}))])
+            .await
+            .is_err());
+        drop(a);
+        let b = access(dir.clone(), name.clone(), pass.clone(), true, String::new())
+            .await
+            .unwrap();
+        assert_eq!(end, b.until);
+        drop(b);
+        assert!(access(dir.clone(), name, pass, true, "falso".into())
+            .await
+            .is_err());
         fs::remove_dir_all(dir).unwrap();
     }
 }

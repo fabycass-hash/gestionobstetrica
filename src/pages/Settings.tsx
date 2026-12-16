@@ -1,3 +1,4 @@
+import { Transfer } from "../components/Transfer";
 import { Builder } from "../components/Follow";
 import { useState } from "react";
 import { Form, Modal, useApp, type Field, money } from "../components/ui";
@@ -63,6 +64,7 @@ export function Settings() {
   const [kind, choose] = useState("");
   return (
     <>
+      <Transfer />
       {Object.entries(groups).map(([t, [title]]) => (
         <section key={t}>
           <header>

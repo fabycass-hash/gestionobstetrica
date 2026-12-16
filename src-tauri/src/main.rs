@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod auth;
 mod db;
+mod license;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex;
@@ -17,22 +18,39 @@ fn exists(app: AppHandle, demo: bool) -> db::Result<bool> {
         .exists())
 }
 #[tauri::command]
+fn personal_exists(app: AppHandle, login: String) -> db::Result<bool> {
+    let root = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| "Directorio no disponible")?;
+    Ok(license::directory(root, false, true, &login)
+        .join("data.db")
+        .exists())
+}
+#[tauri::command]
 async fn unlock(
     app: AppHandle,
     state: State<'_, Store>,
     password: String,
     login: String,
     demo: bool,
+    personal: bool,
+    code: String,
 ) -> db::Result<Value> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|_| "Directorio no disponible")?;
+    if !personal && !demo && !dir.join("clinica/data.db").exists() {
+        return Err("Usa un perfil personal".into());
+    }
     let mut guard = state.lock().await;
-    let mut session = auth::login(
-        dir.join(if demo { "demo" } else { "clinica" }),
+    let mut session = auth::access(
+        license::directory(dir, demo, personal, &login),
         login,
         password,
+        personal && !demo,
+        code,
     )
     .await?;
     #[cfg(target_os = "macos")]
@@ -98,7 +116,7 @@ async fn export_file(
         .await
         .as_ref()
         .is_none_or(|s| s.check().is_err())
-        || !matches!(ext.as_str(), "pdf" | "jpg" | "png" | "csv")
+        || !matches!(ext.as_str(), "pdf" | "jpg" | "png" | "csv" | "frc")
     {
         return Err("Exportación no permitida".into());
     }
@@ -124,6 +142,7 @@ fn main() {
     tauri::Builder::default()
         .manage(Store::default())
         .invoke_handler(tauri::generate_handler![
+            personal_exists,
             exists,
             unlock,
             lock,
