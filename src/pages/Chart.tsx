@@ -1,4 +1,5 @@
-import {invoke} from "@tauri-apps/api/core"
+import { RichText } from "../components/RichText";
+import { invoke } from "@tauri-apps/api/core";
 import {
   clinical,
   gyn,
@@ -47,6 +48,22 @@ const actions: Record<string, string> = {
   files: "Adjuntar archivo",
 };
 type Props = { pid: string; close: () => void };
+const anchors: Partial<Record<Scale, string[][]>> = {
+  Apgar: [
+    ["Azul o pálido", "Extremidades azules", "Rosado"],
+    ["Ausente", "Menos de 100", "100 o más"],
+    ["Nula", "Mueca", "Respuesta vigorosa"],
+    ["Flácido", "Flexión", "Activo"],
+    ["Ausente", "Débil", "Fuerte"],
+  ],
+  Bishop: [
+    ["Cerrado", "1–2 cm", "3–4 cm", "5 cm o más"],
+    ["0–30 %", "40–50 %", "60–70 %", "80 % o más"],
+    ["−3", "−2", "−1 o 0", "+1 o +2"],
+    ["Firme", "Media", "Blanda"],
+    ["Posterior", "Media", "Anterior"],
+  ],
+};
 function Scoring({ pid, close }: Props) {
   const { db, put } = useApp();
   const [name, select] = useState<Scale>("Apgar");
@@ -57,7 +74,14 @@ function Scoring({ pid, close }: Props) {
       fields.push([
         m + "_" + i,
         (m ? m + " min · " : "") + item,
-        Array.from({ length: maxItem(name, i) + 1 }, (_, j) => String(j)),
+        Object.fromEntries(
+          Array.from({ length: maxItem(name, i) + 1 }, (_, j) => [
+            String(j),
+            [j, anchors[name]?.[i]?.[j]]
+              .filter((x) => x !== undefined)
+              .join(" · "),
+          ]),
+        ),
       ]),
     );
   return (
@@ -279,14 +303,14 @@ function Editor({
   );
 }
 export function Chart({ pid, initial }: { pid: string; initial: string }) {
-  const { db, edit, go, put } = useApp(); const [cancel,voidNote]=useState<Row>()
+  const { db, edit, go, put } = useApp();
+  const [cancel, voidNote] = useState<Row>();
   const p = db.patients.find((p) => p.id === pid)!;
   const [tab, select] = useState(initial || "clinical_notes");
   const [editor, show] = useState<{ table: string; base?: Row }>();
   const last = latest(db, pid),
     eg = last?.fur && last.gestation !== "Finalizada" ? fur(last.fur) : null;
-  const rows = Object.keys(tabs)
-    .filter((k) => tab === "clinical_notes" || tab === k)
+  const history = Object.keys(tabs)
     .flatMap((t) =>
       db[t].filter((r) => r.patient_id === pid).map((r) => ({ t, r })),
     )
@@ -297,6 +321,7 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
           a.r.date || a.r.created_at,
         ) || b.r.created_at.localeCompare(a.r.created_at),
     );
+  const rows = history.filter(({ t }) => tab === "clinical_notes" || tab === t);
   return (
     <>
       <section>
@@ -320,12 +345,24 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
                   text: [
                     "Alergias: " + (p.allergies || "Sin registrar"),
                     p.history,
-                    ...rows.map(({ t, r }) =>
+                    ...history.map(({ t, r }) =>
                       [
                         date(r.date || r.created_at),
                         actions[t],
                         r.version ? "v" + r.version : "",
                         r.cie,
+                        r.reason,
+                        r.method,
+                        r.cycle,
+                        r.gestation,
+                        r.fur && "FUR " + date(r.fur),
+                        r.weight && r.weight + " kg",
+                        r.bp && "PA " + r.bp,
+                        r.heart && "FCF " + r.heart,
+                        r.height && "AU " + r.height,
+                        db.users.find(
+                          (u) => u.id === (r.created_by || r.professional_id),
+                        )?.name,
                         summary(r),
                         ...soap
                           .concat(customFields(r.schema))
@@ -368,22 +405,52 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
         )}
       </section>
       <div className="flex flex-wrap gap-1">
-        {Object.entries(tabs).map(([k, v]) => (
-          <button
-            className={tab === k ? "" : "ghost"}
-            key={k}
-            onClick={() => select(k)}
-          >
-            {v}
-          </button>
-        ))}
+        {Object.entries(tabs)
+          .filter(([k]) => k !== "invoices" || db.session[0].role === "Admin")
+          .map(([k, v]) => (
+            <button
+              className={tab === k ? "" : "ghost"}
+              key={k}
+              onClick={() => select(k)}
+            >
+              {v}
+            </button>
+          ))}
       </div>
       <header>
         <h2>{tab === "clinical_notes" ? "Historia clínica" : tabs[tab]}</h2>
         <button onClick={() => show({ table: tab })}>+ {actions[tab]}</button>
       </header>
       {tab === "prenatal_controls" && <Trends rows={rows.map((x) => x.r)} />}
-      {cancel&&<Modal title="Anular nota sin eliminar el original" close={()=>voidNote(undefined)}><Form fields={[["void_reason","Motivo","area"],["signature","Firmar con tu contraseña","password"]]} submit={async v=>{await put(["clinical_notes",{...v,previous_version_id:cancel.id,patient_id:pid,date:today(),soap_s:"Anulación",soap_o:"—",soap_a:v.void_reason,soap_p:"—"}]);voidNote(undefined)}}/></Modal>}
+      {cancel && (
+        <Modal
+          title="Anular nota sin eliminar el original"
+          close={() => voidNote(undefined)}
+        >
+          <Form
+            fields={[
+              ["void_reason", "Motivo", "area"],
+              ["signature", "Firmar con tu contraseña", "password"],
+            ]}
+            submit={async (v) => {
+              await put([
+                "clinical_notes",
+                {
+                  ...v,
+                  previous_version_id: cancel.id,
+                  patient_id: pid,
+                  date: today(),
+                  soap_s: "Anulación",
+                  soap_o: "—",
+                  soap_a: v.void_reason,
+                  soap_p: "—",
+                },
+              ]);
+              voidNote(undefined);
+            }}
+          />
+        </Modal>
+      )}
       {!rows.length && <section>Sin registros.</section>}
       {rows.map(({ t, r }) => (
         <section key={r.id}>
@@ -440,21 +507,28 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
             <>
               {soap.concat(customFields(r.schema)).map(([k, label]) => (
                 <p className="my-2 whitespace-pre-wrap" key={k}>
-                  <b>{label}</b> · {r[k]}
+                  <b>{label}</b> · <RichText value={r[k]} />
                 </p>
               ))}
-              {r.void_reason&&<p role="alert">Anulación firmada · {r.void_reason}</p>}
-              {!r.void_reason&&!db.clinical_notes.some(
-                (n) => n.previous_version_id === r.id,
-              ) && (
-                <><button className="ghost write" onClick={()=>voidNote(r)}>Anular</button>
-                <button
-                  className="ghost write"
-                  onClick={() => show({ table: t, base: r })}
-                >
-                  Nueva versión
-                </button></>
+              {r.void_reason && (
+                <p role="alert">Anulación firmada · {r.void_reason}</p>
               )}
+              {!r.void_reason &&
+                !db.clinical_notes.some(
+                  (n) => n.previous_version_id === r.id,
+                ) && (
+                  <>
+                    <button className="ghost write" onClick={() => voidNote(r)}>
+                      Anular
+                    </button>
+                    <button
+                      className="ghost write"
+                      onClick={() => show({ table: t, base: r })}
+                    >
+                      Nueva versión
+                    </button>
+                  </>
+                )}
             </>
           ) : (
             <>
@@ -494,7 +568,19 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
               )}
               {t === "files" && (
                 <button
-                  onClick={()=>invoke<string>("attachment",{id:r.id}).then(data=>download(Uint8Array.from(atob(data.split(",")[1]),c=>c.charCodeAt(0)),r.ext)).catch(alert)}>
+                  onClick={() =>
+                    invoke<string>("attachment", { id: r.id })
+                      .then((data) =>
+                        download(
+                          Uint8Array.from(atob(data.split(",")[1]), (c) =>
+                            c.charCodeAt(0),
+                          ),
+                          r.ext,
+                        ),
+                      )
+                      .catch(alert)
+                  }
+                >
                   Exportar
                 </button>
               )}

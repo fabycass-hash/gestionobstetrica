@@ -1,3 +1,4 @@
+import { SoapEditor } from "./RichText";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { id, type DB, type Entry, type Row } from "../lib/db";
@@ -146,7 +147,15 @@ export function Form({
                 ))}
               </select>
             ) : t === "area" ? (
-              <textarea rows={3} {...props} />
+              key.startsWith("soap_") ? (
+                <SoapEditor
+                  required={!optional}
+                  value={v[key] || ""}
+                  onValue={(value) => set({ ...v, [key]: value })}
+                />
+              ) : (
+                <textarea rows={3} {...props} />
+              )
             ) : (
               <input
                 type={t === "decimal" ? "number" : t}

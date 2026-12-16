@@ -113,6 +113,24 @@ pub async fn login(dir: PathBuf, login: String, pass: String) -> Result<Session>
         active: std::time::Instant::now(),
     })
 }
+fn valid_rut(value: &str) -> bool {
+    let Some((body, digit)) = value.split_once('-') else {
+        return false;
+    };
+    if !(7..=8).contains(&body.len())
+        || body.starts_with('0')
+        || !body.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    let sum = body
+        .bytes()
+        .rev()
+        .enumerate()
+        .map(|(i, b)| (b - b'0') as usize * (2 + i % 6))
+        .sum::<usize>();
+    digit.as_bytes() == [b"0K987654321"[sum % 11]]
+}
 impl Session {
     pub fn check(&self) -> Result<()> {
         if self.active.elapsed().as_secs() >= 1800 {
@@ -191,6 +209,15 @@ impl Session {
             };
             if !allowed {
                 return Err("Sin permiso".into());
+            }
+            if t == "patients" {
+                let rut = v["rut"].as_str().unwrap_or("");
+                if !valid_rut(rut)
+                    && !(self.dir.ends_with("demo")
+                        && matches!(rut, "DEMO-001" | "DEMO-002" | "DEMO-003"))
+                {
+                    return Err("RUT inválido".into());
+                }
             }
             if t == "appointments" && self.role == "Profesional" {
                 let owner = sqlx::query_scalar::<_, String>(
@@ -332,6 +359,12 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rut_check() {
+        assert!(valid_rut("12345678-5"));
+        assert!(!valid_rut("12345678-K"));
+        assert!(!valid_rut("1234"))
+    }
     #[tokio::test]
     async fn permissions_and_restore() {
         let dir = std::env::temp_dir().join(format!("fr-{}", u64::from_le_bytes(random())));
@@ -346,6 +379,55 @@ mod tests {
         .await
         .unwrap();
         assert!(a.view().await.unwrap()["users"][0]["password_hash"].is_null());
+        a.store(vec![
+            ("patients".into(), json!({"id":"p","rut":"12345678-5"})),
+            (
+                "files".into(),
+                json!({"id":"f","patient_id":"p","content":"test"}),
+            ),
+            (
+                "appointments".into(),
+                json!({"id":"a","patient_id":"p","professional_id":"admin"}),
+            ),
+            (
+                "invoices".into(),
+                json!({"id":"i","patient_id":"p","folio":"1","amount":"1000"}),
+            ),
+            (
+                "clinical_notes".into(),
+                json!({"id":"n","patient_id":"p","soap_s":"demo"}),
+            ),
+        ])
+        .await
+        .unwrap();
+        assert!(a.view().await.unwrap()["files"][0]["content"].is_null());
+        assert_eq!(a.attachment("f".into()).await.unwrap(), "test");
+        assert!(a
+            .store(vec![(
+                "invoices".into(),
+                json!({"id":"i2","patient_id":"p","folio":"1"})
+            )])
+            .await
+            .is_err());
+        a.store(vec![(
+            "users".into(),
+            json!({"id":"desk","login":"mesa","role":"Recepción","password":pass}),
+        )])
+        .await
+        .unwrap();
+        let mut desk = login(dir.clone(), "mesa".into(), pass.into())
+            .await
+            .unwrap();
+        assert_eq!(desk.view().await.unwrap()["clinical_notes"], json!([]));
+        assert!(desk.attachment("f".into()).await.is_err());
+        assert!(desk
+            .store(vec![(
+                "clinical_notes".into(),
+                json!({"id":"n2","patient_id":"p"})
+            )])
+            .await
+            .is_err());
+        drop(desk);
         a.backup().await.unwrap();
         let path = fs::read_dir(dir.join("respaldos"))
             .unwrap()
@@ -354,6 +436,10 @@ mod tests {
             .unwrap()
             .path();
         let mut r = login(path, "lectura".into(), pass.into()).await.unwrap();
+        assert_eq!(
+            r.view().await.unwrap()["clinical_notes"][0]["soap_s"],
+            "demo"
+        );
         assert!(r
             .store(vec![("patients".into(), json!({"id":"x","rut":"demo"}))])
             .await
