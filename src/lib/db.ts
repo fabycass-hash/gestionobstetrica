@@ -6,11 +6,11 @@ export type Entry = [string, Record<string, unknown>];
 export const id = () => crypto.randomUUID();
 export const save = (batch: Entry[]) => invoke<DB>("save", { batch });
 export const close = () => invoke("lock");
-export async function unlock(password: string, demo: boolean,login:string) {
-  const db = await invoke<DB>("unlock", { password, demo,login });
-if (db.session[0].id!=="admin"||db.services.length) return db;
- const seed:Entry[]=[
- ["services", { id: id(), name: "Control prenatal", price: "35000" }],
+export async function unlock(password: string, demo: boolean, login: string) {
+  const db = await invoke<DB>("unlock", { password, demo, login });
+  if (db.session[0].id !== "admin" || db.services.length) return db;
+  const seed: Entry[] = [
+    ["services", { id: id(), name: "Control prenatal", price: "35000" }],
     [
       "templates",
       {

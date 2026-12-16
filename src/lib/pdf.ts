@@ -15,7 +15,7 @@ export function description(r: Row) {
   if (r.drug)
     return [
       r.drug,
-      "Vía: "+r.route,
+      "Vía: " + r.route,
       "Dosis: " + r.dose,
       "Frecuencia: " + r.frequency,
       "Duración: " + r.duration,
@@ -33,7 +33,7 @@ export async function pdf(db: DB, r: Row, title: string) {
     p = db.patients.find((p) => p.id === r.patient_id)!;
   doc.setFillColor("#0d5559").roundedRect(18, 15, 16, 16, 4, 4, "F");
   doc.setTextColor("#ffffff").text("FR", 22, 25);
-  if(clinic?.logo)doc.addImage(clinic.logo,18,15,16,16);
+  if (clinic?.logo) doc.addImage(clinic.logo, 18, 15, 16, 16);
   doc.setTextColor("#103941").setFontSize(16).text("FR-ObstetriCare", 40, 25);
   let y = 43;
   function line(s: string, size = 12) {
@@ -52,7 +52,13 @@ export async function pdf(db: DB, r: Row, title: string) {
   line(title + " · " + date(r.date), 17);
   if (r.folio)
     line("BORRADOR LOCAL SIN VALIDEZ TRIBUTARIA · NO ENVIADO AL SII");
-  line(full(p) + " · RUT " + (r.rut||p.rut) + " · Nacimiento " + date(p.birthdate));
+  line(
+    full(p) +
+      " · RUT " +
+      (r.rut || p.rut) +
+      " · Nacimiento " +
+      date(p.birthdate),
+  );
   if (r.cie) line("CIE-10: " + r.cie);
   y += 6;
   line(description(r), 14);

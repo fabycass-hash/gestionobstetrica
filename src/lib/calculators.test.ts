@@ -46,12 +46,12 @@ it("RUT", () => {
   expect(rut("12.345.678-5")).toBe("12345678-5");
   expect(rut("12345678-k")).toBe("");
 });
-it("casos del documento funcional",()=>{
- expect(fur("2025-12-20").fpp).toBe("2026-09-26")
- expect(fiv("2026-02-10",5,"2026-04-10").total).toBe(78)
- expect(beta(500,1100).doubling).toBeCloseTo(42.2,1)
- expect(eco("2026-01-01","2026-05-01",110).corrected).toBe(false)
- expect(eco("2026-01-01","2026-05-01",109).corrected).toBe(true)
- expect(eco("2026-01-01","2026-08-10",206).corrected).toBe(true)
- expect(discordance(2400,1800).percent).toBe(25)
-})
+it("casos del documento funcional", () => {
+  expect(fur("2025-12-20").fpp).toBe("2026-09-26");
+  expect(fiv("2026-02-10", 5, "2026-04-10").total).toBe(78);
+  expect(beta(500, 1100).doubling).toBeCloseTo(42.2, 1);
+  expect(eco("2026-01-01", "2026-05-01", 110).corrected).toBe(false);
+  expect(eco("2026-01-01", "2026-05-01", 109).corrected).toBe(true);
+  expect(eco("2026-01-01", "2026-08-10", 206).corrected).toBe(true);
+  expect(discordance(2400, 1800).percent).toBe(25);
+});

@@ -1,1 +1,31 @@
-{"productName":"FR-ObstetriCare","version":"0.1.0","identifier":"cl.fr.obstetricare","build":{"beforeDevCommand":"npm run dev","devUrl":"http://localhost:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},"app":{"windows":[{"title":"FR-ObstetriCare","width":1400,"height":900,"minWidth":1050,"minHeight":700,"dragDropEnabled":false}],"security":{"csp":"default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"}},"bundle":{"active":true,"targets":"all","icon":["icons/icon.png","icons/icon.icns","icons/icon.ico"]}}
+{
+  "productName": "FR-ObstetriCare",
+  "version": "0.1.0",
+  "identifier": "cl.fr.obstetricare",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "FR-ObstetriCare",
+        "width": 1400,
+        "height": 900,
+        "minWidth": 1050,
+        "minHeight": 700,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

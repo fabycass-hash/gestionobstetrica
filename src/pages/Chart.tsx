@@ -1,5 +1,14 @@
-import {clinical,gyn,optional,checks,bmi,summary,Trends,customFields} from "../components/Follow"
-import {risks} from "../lib/clinical"
+import {
+  clinical,
+  gyn,
+  optional,
+  checks,
+  bmi,
+  summary,
+  Trends,
+  customFields,
+} from "../components/Follow";
+import { risks } from "../lib/clinical";
 import { useState } from "react";
 import { age, fur, today } from "../lib/calculators";
 import { scales, score, maxItem, type Scale } from "../lib/scales";
@@ -114,7 +123,7 @@ function Attachment({ pid, close }: Props) {
               "image/png": "png",
             } as Record<string, string>
           )[f.type];
-          if (!ext || f.size > 20*1024*1024)
+          if (!ext || f.size > 20 * 1024 * 1024)
             return alert("Formato o tamaño no permitido.");
           const reader = new FileReader();
           reader.onload = () =>
@@ -144,7 +153,7 @@ function Editor({
   close,
 }: { table: string; base?: Row } & Props) {
   const { db, put } = useApp();
-  const [schema,configure]=useState(base?.schema||"")
+  const [schema, configure] = useState(base?.schema || "");
   if (types[table]) return <Order table={table} pid={pid} close={close} />;
   if (table === "scales_results") return <Scoring pid={pid} close={close} />;
   if (table === "files") return <Attachment pid={pid} close={close} />;
@@ -163,17 +172,26 @@ function Editor({
   ];
   if (note) {
     fields = [
-      ["created_by", "Profesional", options(db.users.filter(u=>u.id===db.session[0].id))],
+      [
+        "created_by",
+        "Profesional",
+        options(db.users.filter((u) => u.id === db.session[0].id)),
+      ],
       ["template", "Plantilla", options(templates), true],
-      ...soap,...customFields(schema),
+      ...soap,
+      ...customFields(schema),
     ];
     if (base?.version) {
       for (const [k] of soap) initial[k] = base[k];
-      initial.previous_version_id = base.id;initial.schema=schema;for(const [k] of customFields(schema))initial[k]=base[k];
+      initial.previous_version_id = base.id;
+      initial.schema = schema;
+      for (const [k] of customFields(schema)) initial[k] = base[k];
     } else if (base) initial.soap_o = date(base.date) + " · " + base.text;
   } else {
     if (table === "prenatal_controls") {
-      checks.forEach((_,i)=>{initial["check"+i]=prev?.["check"+i]||"No"})
+      checks.forEach((_, i) => {
+        initial["check" + i] = prev?.["check" + i] || "No";
+      });
       initial.fur = prev?.fur || "";
       initial.gestation = prev?.gestation || "Única";
       fields.push(
@@ -186,12 +204,16 @@ function Editor({
         ["weight", "Peso (kg)", "text", true],
         ["bp", "Presión arterial", "text", true],
         ["height", "Altura uterina (cm)", "text", true],
-        ...optional(clinical), ...checks.map((l,i):Field=>["check"+i,l,"check",true]),
+        ...optional(clinical),
+        ...checks.map((l, i): Field => ["check" + i, l, "check", true]),
         ["heart", "Frecuencia cardíaca fetal", "text", true],
       );
     } else
       fields.push(
-        ...optional(gyn),...optional(clinical.slice(0,11)),["weight","Peso (kg)","text",true],["bp","Presión arterial","text",true],
+        ...optional(gyn),
+        ...optional(clinical.slice(0, 11)),
+        ["weight", "Peso (kg)", "text", true],
+        ["bp", "Presión arterial", "text", true],
         ["reason", "Motivo de consulta"],
         ["cycle", "Ciclo menstrual", "text", true],
         ["method", "Anticoncepción", "text", true],
@@ -208,12 +230,23 @@ function Editor({
     >
       <Form
         fields={fields}
-        extra={v=><div className="col-span-full"><b>{bmi(v)}</b>{risks(v).map(x=><p key={x} role="alert">{x}</p>)}</div>}
+        extra={(v) => (
+          <div className="col-span-full">
+            <b>{bmi(v)}</b>
+            {risks(v).map((x) => (
+              <p key={x} role="alert">
+                {x}
+              </p>
+            ))}
+          </div>
+        )}
         initial={initial}
         change={(k, v) => {
           if (k === "template") {
             const t = templates.find((t) => t.id === v.template);
-            configure(t?.schema||"");v.schema=t?.schema||"";if (t) for (const [key] of soap) v[key] = t[key];
+            configure(t?.schema || "");
+            v.schema = t?.schema || "";
+            if (t) for (const [key] of soap) v[key] = t[key];
           }
           return v;
         }}
@@ -224,9 +257,20 @@ function Editor({
             (v.next_date && v.next_date <= v.date)
           )
             throw Error("Revisa las fechas del control.");
-          for(const k of ["weight","stature","height","heart","pulse","auMin","auMax"])if(v[k]&&!(+v[k]>0))throw Error("Revisa los valores numéricos. Usa punto decimal.")
-          if(v.bp&&!/^\d{2,3}\/\d{2,3}$/.test(v.bp))throw Error("Escribe PA como 120/80")
-          await put([table,v]);
+          for (const k of [
+            "weight",
+            "stature",
+            "height",
+            "heart",
+            "pulse",
+            "auMin",
+            "auMax",
+          ])
+            if (v[k] && !(+v[k] > 0))
+              throw Error("Revisa los valores numéricos. Usa punto decimal.");
+          if (v.bp && !/^\d{2,3}\/\d{2,3}$/.test(v.bp))
+            throw Error("Escribe PA como 120/80");
+          await put([table, v]);
           close();
         }}
       />
@@ -234,7 +278,7 @@ function Editor({
   );
 }
 export function Chart({ pid, initial }: { pid: string; initial: string }) {
-  const { db, edit, go,put } = useApp();
+  const { db, edit, go, put } = useApp();
   const p = db.patients.find((p) => p.id === pid)!;
   const [tab, select] = useState(initial || "clinical_notes");
   const [editor, show] = useState<{ table: string; base?: Row }>();
@@ -262,7 +306,43 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
             {p.rut} · {age(p.birthdate)} años · {p.prevision} ·{" "}
             {p.blood_type || "Grupo sin registrar"}
           </div>
-<button className="ghost" onClick={()=>pdf(db,{id:"chart",patient_id:pid,date:today(),professional_id:db.session[0].id,text:["Alergias: "+(p.allergies||"Sin registrar"),p.history,...rows.map(({t,r})=>[date(r.date||r.created_at),actions[t],r.version?"v"+r.version:"",r.cie,summary(r),...soap.concat(customFields(r.schema)).map(([k,l])=>r[k]?l+": "+r[k]:""),description(r),r.next_date].filter(Boolean).join(" · "))].join("\n\n")},"Ficha clínica").catch(alert)}>PDF</button>
+          <button
+            className="ghost"
+            onClick={() =>
+              pdf(
+                db,
+                {
+                  id: "chart",
+                  patient_id: pid,
+                  date: today(),
+                  professional_id: db.session[0].id,
+                  text: [
+                    "Alergias: " + (p.allergies || "Sin registrar"),
+                    p.history,
+                    ...rows.map(({ t, r }) =>
+                      [
+                        date(r.date || r.created_at),
+                        actions[t],
+                        r.version ? "v" + r.version : "",
+                        r.cie,
+                        summary(r),
+                        ...soap
+                          .concat(customFields(r.schema))
+                          .map(([k, l]) => (r[k] ? l + ": " + r[k] : "")),
+                        description(r),
+                        r.next_date,
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
+                    ),
+                  ].join("\n\n"),
+                },
+                "Ficha clínica",
+              ).catch(alert)
+            }
+          >
+            PDF
+          </button>
           <button className="ghost write" onClick={() => edit(p)}>
             Editar datos
           </button>
@@ -270,12 +350,18 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
         <p>
           {[date(p.birthdate), p.phone, p.email].filter(Boolean).join(" · ")}
         </p>
-        <p>{[p.address,p.emergency,p.plan,p.history].filter(Boolean).join(" · ")}</p><p className="mt-2 roja">
+        <p>
+          {[p.address, p.emergency, p.plan, p.history]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        <p className="mt-2 roja">
           <b>Alergias:</b> {p.allergies || "Sin registrar"}
         </p>
         {eg && (
           <div className="result">
-            <progress max="280" value={eg.total}/>{last.gestation} · {eg.weeks} sem + {eg.days} d · FPP {date(eg.fpp)}{" "}
+            <progress max="280" value={eg.total} />
+            {last.gestation} · {eg.weeks} sem + {eg.days} d · FPP {date(eg.fpp)}{" "}
             · FUR {date(last.fur)}
           </div>
         )}
@@ -295,7 +381,7 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
         <h2>{tab === "clinical_notes" ? "Historia clínica" : tabs[tab]}</h2>
         <button onClick={() => show({ table: tab })}>+ {actions[tab]}</button>
       </header>
-      {tab==="prenatal_controls"&&<Trends rows={rows.map(x=>x.r)}/>}
+      {tab === "prenatal_controls" && <Trends rows={rows.map((x) => x.r)} />}
       {!rows.length && <section>Sin registros.</section>}
       {rows.map(({ t, r }) => (
         <section key={r.id}>
@@ -318,8 +404,36 @@ export function Chart({ pid, initial }: { pid: string; initial: string }) {
                 ?.name
             }
           </p>
-          <p>{summary(r)}</p>{risks(r).map(x=><p role="alert" key={x}>{x}</p>)}
-          {t==="exams"&&<select disabled={db.session[0].role==="Lectura"} value={db.exam_states.filter(x=>x.exam===r.id).at(-1)?.status||"Pendiente"} onChange={e=>put(["exam_states",{id:id(),patient_id:pid,exam:r.id,status:e.target.value}]).catch(alert)}><option>Pendiente</option><option>Realizado</option><option>Revisado</option></select>}
+          <p>{summary(r)}</p>
+          {risks(r).map((x) => (
+            <p role="alert" key={x}>
+              {x}
+            </p>
+          ))}
+          {t === "exams" && (
+            <select
+              disabled={db.session[0].role === "Lectura"}
+              value={
+                db.exam_states.filter((x) => x.exam === r.id).at(-1)?.status ||
+                "Pendiente"
+              }
+              onChange={(e) =>
+                put([
+                  "exam_states",
+                  {
+                    id: id(),
+                    patient_id: pid,
+                    exam: r.id,
+                    status: e.target.value,
+                  },
+                ]).catch(alert)
+              }
+            >
+              <option>Pendiente</option>
+              <option>Realizado</option>
+              <option>Revisado</option>
+            </select>
+          )}
           {r.version ? (
             <>
               {soap.concat(customFields(r.schema)).map(([k, label]) => (

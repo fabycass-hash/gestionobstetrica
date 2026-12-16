@@ -45,19 +45,28 @@ export function score(name: Scale, values: number[], minute = 1) {
     throw Error("Puntajes incompletos o fuera de rango");
   const total = values.reduce((a, b) => a + b, 0);
   const status =
-    name==="Silverman-Andersen" ? total===0?"Normal":total<4?"Leve":total<7?"Moderado":"Grave":
-    name === "Bishop" && total >= 8
-      ? "Favorable"
-      : name === "LATCH" && total < 7
-        ? "Requiere apoyo"
-        : name === "Edimburgo EPDS"
-          ? [
-              total >= 13 ? "Derivar" : total >= 10 ? "Alerta" : "",
-              values[9] > 0 ? "Evaluar de inmediato riesgo de autolesión" : "",
-            ]
-              .filter(Boolean)
-              .join(". ")
-          : "";
+    name === "Silverman-Andersen"
+      ? total === 0
+        ? "Normal"
+        : total < 4
+          ? "Leve"
+          : total < 7
+            ? "Moderado"
+            : "Grave"
+      : name === "Bishop" && total >= 8
+        ? "Favorable"
+        : name === "LATCH" && total < 7
+          ? "Requiere apoyo"
+          : name === "Edimburgo EPDS"
+            ? [
+                total >= 13 ? "Derivar" : total >= 10 ? "Alerta" : "",
+                values[9] > 0
+                  ? "Evaluar de inmediato riesgo de autolesión"
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(". ")
+            : "";
   return {
     score: total,
     text: [
