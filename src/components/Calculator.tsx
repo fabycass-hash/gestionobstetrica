@@ -80,7 +80,7 @@ function result(i: number, v: string[]) {
       <>
         <h2>{r.percent.toFixed(1)} %</h2>Duplicación:{" "}
         {r.doubling ? r.doubling.toFixed(1) + " h" : "sin aumento"}
-        {r.alert && <p role="alert">Aumento inferior al 53 %</p>}
+        {r.alert && <p className="amarilla">Aumento menor al esperado. Considerar control o ecografía.</p>}
       </>
     );
   }
@@ -89,7 +89,7 @@ function result(i: number, v: string[]) {
     return (
       <>
         ILA {r.total.toFixed(2)} cm · {r.result}
-        <p>Pozo mayor {r.normal ? "normal" : "fuera de rango"}</p>
+        <p>Pozo mayor {r.normal ? "normal" : e<2?"bajo (oligohidramnios)":"alto (polihidramnios)"}</p>
       </>
     );
   }

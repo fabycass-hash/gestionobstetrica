@@ -15,7 +15,7 @@ export function Agenda() {
     [day, set] = useState(today()),
     [view, mode] = useState("Semana"),
     [item, edit] = useState<Row>();
-  const month = view === "Mes",
+  const [filters,filter]=useState<Record<string,string>>({});const month = view === "Mes",
     single = view === "Día",
     start = month ? day.slice(0, 7) + "-01" : day;
   const first = single
@@ -32,7 +32,7 @@ export function Agenda() {
       date: s + "T09:00",
       duration: "30",
       status: "Pendiente",
-      professional_id: db.users[0].id,
+      professional_id: db.session[0].role==="Recepción"?db.users[0].id:db.session[0].id,
     });
   async function change(r: Row) {
     const clash = db.appointments.some(
@@ -40,11 +40,11 @@ export function Agenda() {
         a.id !== r.id &&
         a.status !== "Cancelada" &&
         r.status !== "Cancelada" &&
-        a.professional_id === r.professional_id &&
+        (a.professional_id === r.professional_id || !!r.box&&r.box===a.box) &&
         Date.parse(a.date) < Date.parse(r.date) + Number(r.duration) * 60000 &&
         Date.parse(r.date) < Date.parse(a.date) + Number(a.duration) * 60000,
     );
-    if (clash) throw Error("El profesional tiene otra cita en ese horario.");
+    if (clash) throw Error("El profesional o el box tiene otra cita en ese horario.");
     await put(["appointments", r]);
     edit(undefined);
   }
@@ -66,6 +66,7 @@ export function Agenda() {
           <Plus /> Nueva cita
         </button>
       </header>
+<div className="flex gap-2">{Object.entries({professional_id:"Profesional",type:"Tipo",status:"Estado"}).map(([k,label])=><select key={k} onChange={e=>filter({...filters,[k]:e.target.value})}><option value="">{label} · Todos</option>{[...new Set(db.appointments.map(a=>a[k]))].map(x=><option key={x} value={x}>{k==="professional_id"?db.users.find(u=>u.id===x)?.name:x}</option>)}</select>)}</div>
       <header>
         <button className="ghost" onClick={() => move(-1)}>
           <ChevronLeft />
@@ -118,7 +119,7 @@ export function Agenda() {
                   })}
                 </button>
                 {db.appointments
-                  .filter((a) => a.date.startsWith(s))
+                  .filter((a) => a.date.startsWith(s)&&Object.entries(filters).every(([k,v])=>!v||a[k]===v))
                   .sort((a, b) => a.date.localeCompare(b.date))
                   .map((a) => (
                     <button
@@ -156,20 +157,21 @@ export function Agenda() {
       </section>
       {item && (
         <Modal title="Cita" close={() => edit(undefined)}>
+<button className="ghost mb-3" onClick={()=>{const msg="Recordatorio de cita: "+item.date.replace("T"," a las ")+". Por favor confirma tu asistencia.";navigator.clipboard.writeText(msg).then(()=>alert("Recordatorio copiado para WhatsApp")).catch(()=>prompt("Copia el recordatorio",msg))}}>Copiar recordatorio para WhatsApp</button>
           <Form
             initial={item}
             fields={[
               patient(db),
               professional(db),
               ["date", "Fecha y hora", "datetime-local"],
-              ["duration", "Duración (min)", "number"],
-              ["type", "Tipo de atención"],
+              ["duration", "Duración (min)", ["15","30","45","60"]],
+              ["box","Box","text",true],["type", "Tipo de atención",["Control prenatal","Control ginecológico","Ecografía","Puerperio","Urgencia"]],
               [
                 "status",
                 "Estado",
                 [
                   "Pendiente",
-                  "Confirmada",
+                  "Confirmada","En sala",
                   "Atendida",
                   "Cancelada",
                   "No asistió",

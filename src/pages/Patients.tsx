@@ -1,3 +1,4 @@
+import {useState} from "react";import {risks} from "../lib/clinical";
 import { age, rut, fur, today } from "../lib/calculators";
 import type { Row, DB } from "../lib/db";
 import {
@@ -26,13 +27,14 @@ export function PatientForm({ p, close }: { p?: Row; close: () => void }) {
     ["birthdate", "Fecha de nacimiento", "date"],
     ["phone", "Teléfono", "tel", true],
     ["email", "Correo electrónico", "email", true],
-    ["prevision", "Previsión", ["Fonasa", "Isapre", "Particular"]],
+    ["prevision", "Previsión", ["Fonasa","Fonasa A","Fonasa B","Fonasa C","Fonasa D", "Isapre", "Particular"]],
     [
       "blood_type",
       "Grupo sanguíneo",
       ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
       true,
     ],
+    ["address","Dirección","text",true],["emergency","Contacto de emergencia","text",true],["plan","Plan de salud","text",true],["category","Seguimiento",["Embarazadas","Puerperio","Ginecológicas"],true],["history","Antecedentes","area",true],
     ["allergies", "Alergias", "area", true],
   ];
   return (
@@ -64,13 +66,13 @@ export function latest(db: DB, pid: string) {
 }
 export function Patients() {
   const { db, query, setQuery, go, edit } = useApp();
-  const clean = (s: string) =>
+  const [category,filter]=useState("");const clean = (s: string) =>
     s
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f. -]/g, "");
   const rows = db.patients.filter((p) =>
-    clean(full(p) + " " + p.rut).includes(clean(query)),
+    (!category||(p.category||(latest(db,p.id)?.fur?"Embarazadas":"Ginecológicas"))===category)&&clean(full(p) + " " + p.rut+(p.phone||"")).includes(clean(query)),
   );
   return (
     <>
@@ -78,10 +80,11 @@ export function Patients() {
         <input
           id="search"
           className="max-w-md"
-          placeholder="Buscar por nombre o RUT"
+          placeholder="Nombre, teléfono o RUT"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+<select className="max-w-44" onChange={e=>filter(e.target.value)}><option value="">Todas</option><option>Embarazadas</option><option>Puerperio</option><option>Ginecológicas</option></select>
         <button onClick={() => edit()}>
           <Plus /> Nueva paciente
         </button>
@@ -144,10 +147,11 @@ export function Dashboard() {
           <section key={c.label}>
             <c.icon />
             <strong>{c.value}</strong>
-            {c.label}
+            {c.label}{c.label==="Ingresos de hoy"&&<p>Mes: {money(db.invoices.filter(r=>r.date.startsWith(day.slice(0,7))).reduce((s,r)=>s+Number(r.amount),0))}</p>}
           </section>
         ))}
       </div>
+{controls.filter(c=>risks(c).length).map(c=><button className="roja" key={c.id} onClick={()=>go("Ficha",c.patient_id)}>{full(db.patients.find(p=>p.id===c.patient_id))} · {risks(c).join(" · ")}</button>)}
       <section>
         <header>
           <h2>Agenda de hoy</h2>
