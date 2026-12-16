@@ -2,7 +2,7 @@ name: Instaladores de escritorio
 on:
   workflow_dispatch:
   push:
-    tags: ["v*"]
+    tags: ["v*", "build-mac-*", "build-win-*"]
 permissions:
   contents: read
 jobs:
@@ -10,8 +10,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        os: [macos-26, windows-2022]
+        exclude: ${{ fromJSON(startsWith(github.ref_name, 'build-mac-') && '[{"os":"windows-2022"}]' || startsWith(github.ref_name, 'build-win-') && '[{"os":"macos-26"}]' || '[]') }}
         include:
-          - os: macos-15
+          - os: macos-26
             target: aarch64-apple-darwin
             bundle: dmg
             file: dmg/*.dmg
