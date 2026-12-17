@@ -141,6 +141,9 @@ export function restoreBatch(s, d) {
     const rows = d[t === "imported_audit" ? "audit_log" : t];
     check(Array.isArray(rows), "Falta una tabla en la copia.");
     for (const v of rows) {
+      // SQLite serializes audit_log INTEGER PRIMARY KEY as a number.
+      if (t === "imported_audit" && Number.isSafeInteger(v.id))
+        v.id = String(v.id);
       check(
         typeof v.id === "string" && v.id && !seen.has(t + ":" + v.id),
         "Identificador repetido o inválido.",

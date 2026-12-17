@@ -176,3 +176,45 @@ test("sesiones, origen y pagos sin configurar", async (t) => {
     service.stop();
   }
 });
+test("traslada auditoría numérica de SQLCipher, conserva versiones y rechaza duplicados", async (t) => {
+  const s = store(setup(t));
+  t.after(() => s.db.close());
+  const a = await s.register("original", pass);
+  const b = await s.register("destino", pass);
+  const d = await s.save(a, 1, [
+    patient,
+    ["clinical_notes", { id: "n", patient_id: "p", soap_s: "Uno" }],
+    [
+      "clinical_notes",
+      { id: "n2", patient_id: "p", previous_version_id: "n", soap_s: "Dos" },
+    ],
+  ]);
+  d.audit_log = [
+    {
+      id: 1,
+      action: "Guardado",
+      record_id: "n",
+      table_name: "clinical_notes",
+      user: "admin",
+      date: "2026-01-02",
+    },
+  ];
+  assert.throws(() =>
+    s.importData(b, 1, {
+      ...d,
+      audit_log: [...d.audit_log, { ...d.audit_log[0] }],
+    }),
+  );
+  const restored = s.importData(b, 1, d);
+  assert(
+    restored.audit_log.some((r) => r.id === "old-1" && r.record_id === "n"),
+  );
+  assert.equal(restored.clinical_notes[1].previous_version_id, "n");
+  assert.equal(restored.clinical_notes[1].version, 2);
+});
+test("el servidor no arranca con un volumen de migración vacío", (t) => {
+  assert.throws(
+    () => server(setup(t), { REQUIRE_EXISTING: "1" }),
+    /Falta la base/,
+  );
+});
