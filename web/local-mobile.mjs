@@ -1,3 +1,4 @@
+import { clinical } from "./clinical.mjs";
 import express from "express";
 import { chromium, webkit, devices } from "@playwright/test";
 import { randomBytes } from "node:crypto";
@@ -60,6 +61,7 @@ try {
   await phone.locator("[name=prevision]").selectOption("Particular");
   await phone.getByRole("button", { name: "Guardar", exact: true }).click();
   await phone.getByRole("heading", { name: "Ejemplo Ficticio" }).waitFor();
+  if (process.env.CLINICAL) await clinical(phone, nav);
   await phone.reload();
   await enter(login, "incorrecta");
   await phone.getByRole("alert").waitFor();

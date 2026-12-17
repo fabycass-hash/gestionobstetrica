@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run build:mobile
       - run: npx playwright install --with-deps chromium webkit
-      - run: node web/local-mobile.mjs
+      - run: CLINICAL=1 node web/local-mobile.mjs
       - run: BROWSER=webkit node web/local-mobile.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -50,6 +50,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: node web/local-mobile.mjs
+      - run: CLINICAL=1 node web/local-mobile.mjs
         env:
           TEST_SITE: https://fabycass-hash.github.io/gestionobstetrica/

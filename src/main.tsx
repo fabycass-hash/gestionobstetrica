@@ -73,7 +73,9 @@ function App() {
       } catch {
         if (live)
           warn(
-            "Sin sincronización. Revisa tu conexión. Los cambios no confirmados no están guardados.",
+            local
+              ? "No se pudo leer el almacenamiento local. Conserva una copia antes de continuar."
+              : "Sin sincronización. Revisa tu conexión. Los cambios no confirmados no están guardados.",
           );
       }
     }

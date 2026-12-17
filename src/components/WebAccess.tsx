@@ -51,7 +51,9 @@ export function WebAccess({
         </div>
         <p className="muted">
           {local
-            ? "Solo en este navegador. Borrar los datos del sitio elimina tus fichas. Exporta copias cifradas. Para empezar, elige Activar. Las cuentas liberadas no vencen."
+            ? mode === "annual"
+              ? "El pago en línea aún no está habilitado. Si ya tienes una licencia, actívala en Configuración. Si ya creaste tu perfil, inicia sesión."
+              : "Solo en este navegador. Borrar los datos del sitio elimina tus fichas. Exporta copias cifradas. Para empezar, elige Activar. Las cuentas liberadas no vencen."
             : mode === "trial"
               ? "72 horas sin tarjeta. Después conservas consulta y exportación."
               : mode === "annual"

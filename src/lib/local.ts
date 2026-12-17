@@ -10,6 +10,7 @@ type Vault = {
   tag: string;
 };
 type Session = {
+  last?: { tag: string; revision: string; plan: string; expires: number };
   login: string;
   id: string;
   key: CryptoKey;
@@ -35,6 +36,7 @@ async function transaction(id: string, change?: { tag?: string; next: Vault }) {
         return;
       }
       store.put(change.next, id);
+      store.put(change.next.tag, id + ":tag");
     };
     tx.oncomplete = () => resolve(get.result);
     tx.onabort = () =>
@@ -44,6 +46,30 @@ async function transaction(id: string, change?: { tag?: string; next: Vault }) {
         ),
       );
   });
+}
+// Poll a tiny commit marker. Unchanged tabs never load or decrypt attachments.
+async function unchanged(s: Session, query: URLSearchParams) {
+  const last = s.last;
+  if (
+    !last ||
+    query.get("rev") !== last.revision ||
+    query.get("plan") !== last.plan ||
+    (last.expires > 0 && last.expires <= Date.now() && last.plan !== "Vencido")
+  )
+    return false;
+  const db = await storage;
+  return new Promise<boolean>((resolve, reject) => {
+    const req = db
+      .transaction("profiles")
+      .objectStore("profiles")
+      .get(s.id + ":tag");
+    req.onsuccess = () => resolve(req.result === last.tag);
+    req.onerror = () => reject(req.error);
+  });
+}
+function remember(s: Session, d: DB, tag: string) {
+  const { revision, plan, expires } = d.session[0];
+  s.last = { tag, revision, plan, expires: +expires };
 }
 async function read(v: Vault, key: CryptoKey): Promise<DB> {
   try {
@@ -67,10 +93,12 @@ async function write(s: Session, d: DB, tag?: string) {
     s.key,
     enc.encode(JSON.stringify(d)),
   );
+  const nextTag = crypto.randomUUID();
   await transaction(s.id, {
     tag,
-    next: { salt: s.salt, iv, cipher, tag: crypto.randomUUID() },
+    next: { salt: s.salt, iv, cipher, tag: nextTag },
   });
+  remember(s, d, nextTag);
 }
 function view(d: DB) {
   for (const file of d.files) delete file.content;
@@ -165,11 +193,17 @@ export async function api(route: string, input: unknown) {
     }
     active = s;
     expire(d);
+    if (v) remember(s, d, v.tag);
     return { token: crypto.randomUUID(), payments: false, db: view(d) };
   }
   const s = active;
   if (!s) throw Error("Inicia sesión.");
   if (route === "heartbeat") return;
+  if (
+    route.startsWith("updates?") &&
+    (await unchanged(s, new URLSearchParams(route.split("?")[1])))
+  )
+    return null;
   const v = await transaction(s.id);
   if (!v) throw Error("No se encuentra la copia local.");
   let d: DB;
@@ -182,6 +216,7 @@ export async function api(route: string, input: unknown) {
   expire(d);
   const h = d.session[0];
   if (route.startsWith("updates?")) {
+    remember(s, d, v.tag);
     const q = new URLSearchParams(route.split("?")[1]);
     return q.get("rev") === h.revision && q.get("plan") === h.plan
       ? null
@@ -247,7 +282,13 @@ export async function api(route: string, input: unknown) {
       for (const k of ["signature", "password", "password_hash", "created_at"])
         delete r[k];
     }
-    validateBatch(s, structuredClone(d), batch);
+    validateBatch(
+      s,
+      Object.fromEntries(
+        Object.entries(d).map(([t, rows]) => [t, rows.slice()]),
+      ),
+      batch,
+    );
     apply(d, batch);
   } else throw Error("Operación no disponible.");
   h.revision = String(b.rev + 1);
