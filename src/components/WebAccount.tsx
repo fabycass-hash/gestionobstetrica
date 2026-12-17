@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   checkout,
+  local,
   payments,
   request,
   downloadBlob,
@@ -23,10 +24,36 @@ export function WebAccount() {
           <button disabled={!payments} onClick={() => checkout().catch(alert)}>
             Acceso ilimitado · US$49 por año
           </button>
-          {!payments && <p>Pagos aún no habilitados en este servidor.</p>}
+          {!payments && !local && (
+            <p>Pagos aún no habilitados en este servidor.</p>
+          )}
         </>
       )}
-      {s.plan === "Anual" && (
+      {local && s.plan !== "Ilimitado" && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await request("activate", { code });
+              window.dispatchEvent(new Event("refresh-data"));
+              message("Licencia activada.");
+            } catch (e) {
+              message(String(e));
+            }
+          }}
+        >
+          <label>
+            Licencia anual · Pago en línea pendiente de habilitación
+            <input
+              required
+              value={code}
+              onChange={(e) => set(e.target.value)}
+            />
+          </label>
+          <button>Activar licencia</button>
+        </form>
+      )}
+      {!local && s.plan === "Anual" && (
         <>
           <button
             onClick={() => request<string>("license").then(set).catch(alert)}

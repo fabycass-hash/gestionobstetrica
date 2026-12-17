@@ -13,3 +13,5 @@ gen/
 private/
 backups/
 test-results/
+!.env.example
+dist-mobile/

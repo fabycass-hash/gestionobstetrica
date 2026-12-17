@@ -1,10 +1,21 @@
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import type { DB, Entry } from "./db";
 export const web = !isTauri();
+export const local = import.meta.env.MODE === "mobile";
+if (local && "serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register(import.meta.env.BASE_URL + "sw.js")
+    .catch(console.error);
 let token = "";
 export let payments = false;
 export async function request<T>(route: string, body?: unknown): Promise<T> {
   const active = token;
+  if (local) {
+    const result = await (await import("./local")).api(route, body);
+    if (active !== token && route !== "logout")
+      throw Error("La cuenta cambió.");
+    return result as T;
+  }
   const r = await fetch("/api/" + route, {
     method: body ? "POST" : "GET",
     cache: "no-store",

@@ -1,0 +1,41 @@
+name: Ayelen móvil
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**','web/**','index.html','logo.svg','public/**','package*.json','.github/workflows/pages.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  interfaz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:mobile
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node web/local-mobile.mjs
+      - run: BROWSER=webkit node web/local-mobile.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-mobile
+  sitio:
+    needs: interfaz
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish
+      - run: curl -fsSL --retry 6 --retry-all-errors "${{ steps.publish.outputs.page_url }}" | grep Ayelen

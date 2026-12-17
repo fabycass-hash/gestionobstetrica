@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DB } from "./db";
 const enc = new TextEncoder();
-async function derive(password: string, salt: Uint8Array<ArrayBuffer>) {
+export async function derive(password: string, salt: Uint8Array<ArrayBuffer>) {
   const material = await crypto.subtle.importKey(
     "raw",
     enc.encode(password),

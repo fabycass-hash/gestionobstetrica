@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { access, checkout } from "../lib/portal";
+import { local, access, checkout } from "../lib/portal";
 import type { DB } from "../lib/db";
 import logo from "../../logo.svg";
 export function WebAccess({
@@ -24,7 +24,12 @@ export function WebAccess({
         <div className="grid grid-cols-2 gap-2 my-4">
           {[
             ["login", "Iniciar sesión"],
-            ["trial", "Prueba gratis · 3 días"],
+            [
+              "trial",
+              local
+                ? "Activar · Prueba gratis 3 días"
+                : "Prueba gratis · 3 días",
+            ],
             ["annual", "Acceso ilimitado · US$49 al año"],
           ].map(([k, label]) => (
             <button
@@ -45,11 +50,13 @@ export function WebAccess({
           ))}
         </div>
         <p className="muted">
-          {mode === "trial"
-            ? "72 horas sin tarjeta. Después conservas consulta y exportación."
-            : mode === "annual"
-              ? "Un pago por año. Sin renovación automática. Si ya tienes cuenta, ingresa para renovarla."
-              : "Usa la misma cuenta en tus dispositivos."}
+          {local
+            ? "Solo en este navegador. Borrar los datos del sitio elimina tus fichas. Exporta copias cifradas. Para empezar, elige Activar. Las cuentas liberadas no vencen."
+            : mode === "trial"
+              ? "72 horas sin tarjeta. Después conservas consulta y exportación."
+              : mode === "annual"
+                ? "Un pago por año. Sin renovación automática. Si ya tienes cuenta, ingresa para renovarla."
+                : "Usa la misma cuenta en tus dispositivos."}
         </p>
         <form
           key={mode}
@@ -69,7 +76,7 @@ export function WebAccess({
                 password,
               );
               enter(d, false);
-              if (mode === "annual")
+              if (!local && mode === "annual")
                 await checkout().catch((e) => alert(String(e)));
             } catch (e) {
               error(String(e));
@@ -97,12 +104,12 @@ export function WebAccess({
               autoComplete={
                 mode === "login" ? "current-password" : "new-password"
               }
-              minLength={mode === "login" ? 1 : 12}
+              minLength={mode === "login" ? 1 : local ? 9 : 12}
             />
           </label>
           {mode !== "login" && (
             <label>
-              Repite tu contraseña · mínimo 12 caracteres
+              Repite tu contraseña {local ? "" : "· mínimo 12 caracteres"}
               <input
                 name="repeat"
                 type="password"
@@ -119,8 +126,12 @@ export function WebAccess({
               : mode === "login"
                 ? "Ingresar"
                 : mode === "trial"
-                  ? "Comenzar prueba"
-                  : "Continuar al pago"}
+                  ? local
+                    ? "Activar perfil"
+                    : "Comenzar prueba"
+                  : local
+                    ? "Crear perfil para ingresar licencia"
+                    : "Continuar al pago"}
           </button>
         </form>
         <p className="creator">FR Studio de Fabian R. Castro</p>

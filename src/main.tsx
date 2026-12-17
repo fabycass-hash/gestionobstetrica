@@ -1,5 +1,5 @@
 import { WebAccess } from "./components/WebAccess";
-import { web, request, saveRemote, signout } from "./lib/portal";
+import { local, web, request, saveRemote, signout } from "./lib/portal";
 import { DesktopAccess } from "./components/DesktopAccess";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
@@ -284,7 +284,10 @@ function App() {
             {web && warning && <p role="alert">{warning}</p>}
             {web && !warning && (
               <p className="muted">
-                Cuenta web · {plan} ·{" "}
+                {local
+                  ? "Solo en este navegador · Exporta copias en Configuración"
+                  : "Cuenta web"}{" "}
+                · {plan} ·{" "}
                 {db.session[0].revision === "1"
                   ? "Sin registros nuevos"
                   : "Versión " + revision}
