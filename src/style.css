@@ -4,11 +4,11 @@
     16px/1.45 "Segoe UI",
     system-ui,
     sans-serif;
-  color: #19363e;
-  background: #f4f7f8;
-  --teal: #09665f;
-  --border: #dce5e7;
-  --muted: #526970;
+  color: #2b2025;
+  background: #faf8f8;
+  --red: #bd0028;
+  --border: #ece3e6;
+  --muted: #675961;
 }
 button,
 input,
@@ -26,7 +26,7 @@ button {
   gap: 9px;
   justify-content: center;
   padding: 10px 16px;
-  background: var(--teal);
+  background: var(--red);
   color: white;
   font-weight: 600;
   font-size: 15px;
@@ -46,7 +46,7 @@ button svg {
 .ghost,
 .plain {
   background: white;
-  color: var(--teal);
+  color: var(--red);
   border: 1px solid var(--border);
 }
 .plain {
@@ -56,23 +56,23 @@ button svg {
 }
 .plain:hover,
 .line:hover {
-  background: #eaf5f2;
+  background: #fff1f3;
 }
 input,
 select,
 textarea {
   display: block;
   background: white;
-  border: 1px solid #b9cacc;
+  border: 1px solid #cfc1c6;
   border-radius: 9px;
   padding: 10px 12px;
   width: 100%;
-  color: #173b42;
+  color: #35242a;
   font-weight: 400;
   min-height: 46px;
 }
 :focus-visible {
-  outline: 3px solid #38ac99;
+  outline: 3px solid #f24a67;
   outline-offset: 2px;
 }
 label {
@@ -121,8 +121,8 @@ nav {
   display: flex;
   flex-direction: column;
   width: 233px;
-  background: #10343e;
-  color: #ecf9f6;
+  background: #ffffff;
+  color: #2b2025;
   padding: 28px 15px;
   overflow: auto;
   flex: none;
@@ -138,24 +138,24 @@ nav {
 nav button {
   background: none;
   justify-content: flex-start;
-  color: #d7e6e8;
+  color: #49363f;
   padding: 14px;
   gap: 13px;
 }
 nav button:hover,
 nav .active {
   color: white;
-  background: #20515a;
+  background: #ffe9ed;
 }
 nav .active svg {
-  color: #8eedd5;
+  color: #bd0028;
 }
 nav > div:last-child {
   padding: 20px 10px 0;
-  border-top: 1px solid #416069;
+  border-top: 1px solid #eee2e5;
 }
 nav p {
-  color: #b5d7d5;
+  color: #675961;
   font-size: 15px;
 }
 main {
@@ -176,7 +176,7 @@ section {
   border: 1px solid var(--border);
   padding: 22px;
   border-radius: 17px;
-  box-shadow: 0 3px 8px #1f494b04;
+  box-shadow: 0 3px 8px #60162606;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -196,34 +196,34 @@ section header {
 .metrics svg {
   box-sizing: content-box;
   padding: 9px;
-  background: #e0f5ef;
-  color: #086259;
+  background: #ffebee;
+  color: #b60024;
   border-radius: 12px;
 }
 .metrics section:nth-child(2) svg {
-  background: #fff0de;
-  color: #9e4e0a;
+  background: #ffebee;
+  color: #b60024;
 }
 .metrics section:nth-child(3) svg {
-  background: #eceafa;
-  color: #64559e;
+  background: #ffebee;
+  color: #b60024;
 }
 .metrics section:last-child svg {
-  background: #e4effb;
-  color: #35639a;
+  background: #ffebee;
+  color: #b60024;
 }
 strong {
   display: block;
   font-size: 29px;
-  color: #16323c;
+  color: #271820;
   margin: 12px 0 4px;
 }
 .line {
   width: 100%;
   background: white;
   border-radius: 0;
-  border-top: 1px solid #e7edee;
-  color: #19363e;
+  border-top: 1px solid #f0e6e9;
+  color: #2b2025;
   padding: 16px 0;
   gap: 16px;
   justify-content: space-between;
@@ -236,8 +236,8 @@ strong {
   width: 42px;
   height: 42px;
   flex: none;
-  background: #e5f1f3;
-  color: #255769;
+  background: #fdecef;
+  color: #a80a2e;
   font-weight: 650;
   border-radius: 50%;
 }
@@ -246,8 +246,8 @@ time {
   font-variant-numeric: tabular-nums;
 }
 .pill {
-  background: #def5ec;
-  color: #145c4e;
+  background: #fff1f3;
+  color: #9b1233;
   padding: 5px 12px;
   border-radius: 20px;
   font-weight: 600;
@@ -270,8 +270,8 @@ aside {
 }
 .result {
   padding: 18px;
-  background: #e7f5f0;
-  color: #104f48;
+  background: #fff3f4;
+  color: #83142f;
   border-radius: 13px;
   margin-top: 8px;
   display: grid;
@@ -285,10 +285,10 @@ progress {
   overflow: hidden;
 }
 progress::-webkit-progress-bar {
-  background: #d7e8e5;
+  background: #f4d9df;
 }
 progress::-webkit-progress-value {
-  background: #15877b;
+  background: #bd0028;
   border-radius: 9px;
 }
 [role="alert"],
@@ -302,7 +302,7 @@ progress::-webkit-progress-value {
 .access {
   position: fixed;
   inset: 0;
-  background: #08262e80;
+  background: #260a1780;
   display: grid;
   place-items: center;
   padding: 22px;
@@ -317,13 +317,13 @@ progress::-webkit-progress-value {
 }
 .access {
   background:
-    radial-gradient(ellipse at top right, #d8f3e9, transparent 55%), #eef3f6;
+    radial-gradient(ellipse at top right, #ffe5ea, transparent 55%), #fff9f9;
 }
 .access section {
   width: 440px;
   max-width: 95vw;
   padding: 34px;
-  box-shadow: 0 20px 80px #17404314;
+  box-shadow: 0 20px 80px #5f102014;
 }
 .access .brand {
   font-size: 24px;
@@ -334,21 +334,21 @@ progress::-webkit-progress-value {
   min-width: 830px;
 }
 .day {
-  border: 1px solid #e7eded;
+  border: 1px solid #f1e7ea;
   padding: 4px;
   min-height: 125px;
 }
 .now {
-  background: #eff9f6;
-  border-color: #299889;
+  background: #fff3f5;
+  border-color: #c90030;
 }
 .visit {
   display: block;
   width: 100%;
   padding: 9px;
   text-align: left;
-  background: #d9eee9;
-  color: #124f4b;
+  background: #ffe9ed;
+  color: #85132d;
   overflow-wrap: anywhere;
   margin: 5px 0;
   font-weight: 400;
@@ -396,14 +396,14 @@ progress::-webkit-progress-value {
   .compact {
     display: flex;
     align-items: center;
-    background: #10343e;
+    background: #ffffff;
     color: white;
     justify-content: space-between;
     padding: 8px 12px;
     padding-top: max(8px, env(safe-area-inset-top));
   }
   .compact button {
-    background: #21525b;
+    background: #bf0028;
     padding: 10px;
   }
   nav {
@@ -421,7 +421,7 @@ progress::-webkit-progress-value {
     display: block;
     position: fixed;
     inset: 0;
-    background: #051e29a8;
+    background: #2e121ca8;
     z-index: 29;
     border-radius: 0;
   }
@@ -432,7 +432,7 @@ progress::-webkit-progress-value {
     position: fixed;
     inset: 0;
     z-index: 31;
-    background: #051e29a8;
+    background: #2e121ca8;
   }
   aside {
     margin-left: auto;
@@ -540,5 +540,61 @@ progress::-webkit-progress-value {
   }
   .content > header > div.flex {
     flex-wrap: wrap;
+  }
+}
+nav {
+  border-right: 1px solid var(--border);
+}
+nav button:hover,
+nav .active {
+  color: var(--red);
+}
+nav .active {
+  box-shadow: inset 3px 0 var(--red);
+}
+.brand {
+  color: #b00027;
+  font-size: 26px;
+  letter-spacing: -0.045em;
+}
+.access .brand {
+  font-size: 32px;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.access .brand img {
+  width: 54px;
+}
+.creator {
+  font-size: 15px;
+  color: #705962;
+  text-align: center;
+  margin: 22px 0 0;
+}
+.access {
+  background: linear-gradient(145deg, #fff 35%, #fff1f3);
+}
+.access section {
+  border-top: 4px solid var(--red);
+  border-radius: 22px;
+  width: min(470px, 95vw);
+}
+input[type="checkbox"] {
+  accent-color: var(--red);
+}
+nav .mt-auto button {
+  color: var(--red);
+}
+@media (max-width: 1059px) {
+  .compact {
+    border-bottom: 1px solid var(--border);
+  }
+  .compact .brand {
+    font-size: 22px;
+  }
+}
+@media (max-width: 640px) {
+  .access section {
+    width: calc(100vw - 20px);
   }
 }

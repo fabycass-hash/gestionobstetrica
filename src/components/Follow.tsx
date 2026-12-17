@@ -90,10 +90,10 @@ export function Trends({ rows }: { rows: Row[] }) {
                           78 - (66 * (+r[key].split("/")[j] - min)) / range,
                         ]);
                       return (
-                        <g key={j} fill={j ? "#ae5234" : "#09665f"}>
+                        <g key={j} fill={j ? "#602b45" : "#bc002c"}>
                           <polyline
                             fill="none"
-                            stroke={j ? "#ae5234" : "#09665f"}
+                            stroke={j ? "#602b45" : "#bc002c"}
                             strokeWidth="2"
                             points={points.join(" ")}
                           />

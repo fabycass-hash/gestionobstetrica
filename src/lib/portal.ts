@@ -54,7 +54,7 @@ export function downloadBlob(blob: Blob, ext: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "FR-" + Date.now() + "." + ext;
+  a.download = "Ayelen-" + Date.now() + "." + ext;
   document.body.append(a);
   a.click();
   a.remove();

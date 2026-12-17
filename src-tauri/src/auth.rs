@@ -207,6 +207,25 @@ impl Session {
             json!([{"id":self.uid,"role":self.role,"plan":plan,"expires":self.until.to_string()}]);
         Ok(d)
     }
+    pub async fn restore(&mut self, data: Value) -> Result<()> {
+        self.check()?;
+        if self.uid != "admin"
+            || self.role != "Admin"
+            || self.dir.ends_with("demo")
+            || self.until > 0 && self.until <= chrono::Utc::now().timestamp_millis()
+        {
+            return Err("Necesitas el perfil titular activo.".into());
+        }
+        if !data["patients"].as_array().is_some_and(|ps| {
+            !ps.is_empty()
+                && ps
+                    .iter()
+                    .all(|p| valid_rut(p["rut"].as_str().unwrap_or("")))
+        }) {
+            return Err("La copia debe incluir pacientes con RUT válido.".into());
+        }
+        db::restore(&mut self.c, data).await
+    }
     pub async fn attachment(&mut self, id: String) -> Result<String> {
         self.check()?;
         if self.role == "Recepción" {
@@ -361,7 +380,7 @@ impl Session {
             return Err("Usa una ruta absoluta para respaldos".into());
         }
         let target = root.join(format!(
-            "FR-{}-{}",
+            "Ayelen-{}-{}",
             self.dir.file_name().unwrap().to_string_lossy(),
             chrono::Local::now().date_naive()
         ));

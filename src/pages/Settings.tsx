@@ -66,6 +66,11 @@ export function Settings() {
   const [kind, choose] = useState("");
   return (
     <>
+      <section>
+        <h2>Ayelen</h2>
+        <p>FR Studio de Fabian R. Castro</p>
+        <p className="muted">Versión 0.3.0 · Evaluación con datos ficticios</p>
+      </section>
       {web ? <WebAccount /> : <Transfer />}
       {Object.entries(groups).map(([t, [title]]) => (
         <section key={t}>

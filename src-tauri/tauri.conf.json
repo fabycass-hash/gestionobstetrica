@@ -1,6 +1,6 @@
 {
-  "productName": "FR-ObstetriCare",
-  "version": "0.2.0",
+  "productName": "Ayelen",
+  "version": "0.3.0",
   "identifier": "cl.fr.obstetricare",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "FR-ObstetriCare",
+        "title": "Ayelen",
         "width": 1400,
         "height": 900,
         "minWidth": 1050,
@@ -26,6 +26,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
+    "publisher": "FR Studio de Fabian R. Castro",
+    "copyright": "© FR Studio de Fabian R. Castro",
+    "shortDescription": "Ayelen · Ficha obstétrica y ginecológica"
   }
 }

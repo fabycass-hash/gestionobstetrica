@@ -16,7 +16,7 @@ export function WebAccess({
       <section>
         <div className="brand">
           <img src={logo} width={42} />
-          FR-ObstetriCare
+          Ayelen
         </div>
         <p className="muted my-4">
           Acceso web · Solo datos ficticios durante las pruebas
@@ -123,6 +123,7 @@ export function WebAccess({
                   : "Continuar al pago"}
           </button>
         </form>
+        <p className="creator">FR Studio de Fabian R. Castro</p>
       </section>
     </div>
   );

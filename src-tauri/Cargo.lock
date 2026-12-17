@@ -132,6 +132,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
+name = "ayelen"
+version = "0.3.0"
+dependencies = [
+ "argon2",
+ "base64 0.22.1",
+ "cc",
+ "chacha20poly1305",
+ "chrono",
+ "ed25519-dalek",
+ "libsqlite3-sys",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "tauri",
+ "tauri-build",
+ "tokio",
+]
+
+[[package]]
 name = "base64"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1070,25 +1089,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
-]
-
-[[package]]
-name = "fr-obstetricare"
-version = "0.2.0"
-dependencies = [
- "argon2",
- "base64 0.22.1",
- "cc",
- "chacha20poly1305",
- "chrono",
- "ed25519-dalek",
- "libsqlite3-sys",
- "serde_json",
- "sha2 0.10.9",
- "sqlx",
- "tauri",
- "tauri-build",
- "tokio",
 ]
 
 [[package]]

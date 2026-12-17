@@ -31,10 +31,10 @@ export async function pdf(db: DB, r: Row, title: string) {
   const clinic = db.clinic[0],
     user = db.users.find((u) => u.id === r.professional_id),
     p = db.patients.find((p) => p.id === r.patient_id)!;
-  doc.setFillColor("#0d5559").roundedRect(18, 15, 16, 16, 4, 4, "F");
-  doc.setTextColor("#ffffff").text("FR", 22, 25);
+  doc.setFillColor("#bf0028").roundedRect(18, 15, 16, 16, 4, 4, "F");
+  doc.setTextColor("#ffffff").text("A", 24, 25);
   if (clinic?.logo) doc.addImage(clinic.logo, 18, 15, 16, 16);
-  doc.setTextColor("#103941").setFontSize(16).text("FR-ObstetriCare", 40, 25);
+  doc.setTextColor("#321b23").setFontSize(16).text("Ayelen", 40, 25);
   let y = 43;
   function line(s: string, size = 12) {
     doc.setFontSize(size);

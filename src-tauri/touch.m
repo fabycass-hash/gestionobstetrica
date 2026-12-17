@@ -11,7 +11,7 @@ int fr_touch(void) {
         context.localizedFallbackTitle = @"";
         dispatch_semaphore_t done = dispatch_semaphore_create(0);
         __block int accepted = 0;
-        [context evaluatePolicy:policy localizedReason:@"Confirmar el acceso a FR-ObstetriCare"
+        [context evaluatePolicy:policy localizedReason:@"Confirmar el acceso a Ayelen"
                           reply:^(BOOL success, NSError *error) {
                               accepted = success ? 1 : 0;
                               dispatch_semaphore_signal(done);

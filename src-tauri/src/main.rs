@@ -36,6 +36,7 @@ async fn unlock(
     demo: bool,
     personal: bool,
     code: String,
+    workspace: String,
 ) -> db::Result<Value> {
     let dir = app
         .path()
@@ -45,14 +46,18 @@ async fn unlock(
         return Err("Usa un perfil personal".into());
     }
     let mut guard = state.lock().await;
-    let mut session = auth::access(
-        license::directory(dir, demo, personal, &login),
-        login,
-        password,
-        personal && !demo,
-        code,
-    )
-    .await?;
+    let member = !workspace.is_empty() && personal && !demo;
+    let path = license::directory(
+        dir,
+        demo,
+        personal,
+        if member { &workspace } else { &login },
+    );
+    if member && (!path.join("data.db").is_file() || !code.is_empty()) {
+        return Err("Revisa el usuario titular de la clínica".into());
+    }
+    let mut session =
+        auth::access(path, login, password, personal && !demo && !member, code).await?;
     #[cfg(target_os = "macos")]
     {
         extern "C" {
@@ -98,6 +103,13 @@ async fn heartbeat(state: State<'_, Store>, backup: bool) -> db::Result<()> {
     Ok(())
 }
 #[tauri::command]
+async fn restore(state: State<'_, Store>, data: Value) -> db::Result<Value> {
+    let mut guard = state.lock().await;
+    let session = guard.as_mut().ok_or("Sesión cerrada")?;
+    session.restore(data).await?;
+    session.view().await
+}
+#[tauri::command]
 async fn attachment(state: State<'_, Store>, id: String) -> db::Result<String> {
     let mut guard = state.lock().await;
     let s = guard.as_mut().ok_or("Sesión cerrada")?;
@@ -121,7 +133,7 @@ async fn export_file(
         return Err("Exportación no permitida".into());
     }
     let name = format!(
-        "FR-{}.{}",
+        "Ayelen-{}.{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
@@ -148,6 +160,7 @@ fn main() {
             lock,
             save,
             heartbeat,
+            restore,
             attachment,
             export_file
         ])

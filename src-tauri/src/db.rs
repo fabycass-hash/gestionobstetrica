@@ -207,3 +207,98 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
+
+// Only a blank clinical vault may receive a portable copy. Keep its logins and license.
+pub async fn restore(c: &mut SqliteConnection, data: Value) -> Result<()> {
+    let mut tx = c.begin().await.map_err(error)?;
+    let invalid = "Copia incompleta o inválida";
+    for &(table, _) in TABLES {
+        let rows = data[table].as_array().ok_or(invalid)?;
+        if table != "templates" && table != "services" && table != "users" {
+            let count = sqlx::query_scalar::<_, i64>(&format!("SELECT count(*) FROM {table}"))
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(error)?;
+            if count > 0 {
+                return Err(
+                    "Solo puedes importar en una base sin pacientes ni datos de clínica.".into(),
+                );
+            }
+        }
+        for raw in rows {
+            let mut v = raw.as_object().ok_or(invalid)?.clone();
+            let id = raw["id"]
+                .as_str()
+                .filter(|id| !id.is_empty())
+                .ok_or(invalid)?;
+            for k in [
+                "password",
+                "password_hash",
+                "signature",
+                "login",
+                "certificate",
+                "backup",
+            ] {
+                v.remove(k);
+            }
+            if table == "users" {
+                if id == "admin" {
+                    continue;
+                }
+                v.insert("role".into(), json!("Lectura"));
+            }
+            if table == "files" && !raw["content"].is_string() {
+                return Err(invalid.into());
+            }
+            let sql = format!(
+                "INSERT INTO {table}(id,data,created_at) VALUES(?,?,coalesce(?,CURRENT_TIMESTAMP))"
+            );
+            sqlx::query(&sql)
+                .bind(id)
+                .bind(Value::Object(v).to_string())
+                .bind(raw["created_at"].as_str())
+                .execute(&mut *tx)
+                .await
+                .map_err(error)?;
+        }
+    }
+    for event in data["audit_log"].as_array().ok_or(invalid)? {
+        sqlx::query("INSERT INTO audit_log(created_by,action,table_name,record_id,created_at) VALUES(?, 'Origen · '||?,?,?,coalesce(?,CURRENT_TIMESTAMP))")
+        .bind(event["user"].as_str()).bind(event["action"].as_str()).bind(event["table_name"].as_str()).bind(event["record_id"].as_str()).bind(event["date"].as_str()).execute(&mut *tx).await.map_err(error)?;
+    }
+    sqlx::query("INSERT INTO audit_log(created_by,action,table_name,record_id) VALUES('admin','Importación verificada','patients','frc')").execute(&mut *tx).await.map_err(error)?;
+    tx.commit().await.map_err(error)
+}
+
+#[cfg(test)]
+mod transfers {
+    use super::*;
+    #[tokio::test]
+    async fn import_is_atomic_and_requires_empty_target() {
+        let mut c = open(Path::new(":memory:"), "Clave ficticia de prueba")
+            .await
+            .unwrap();
+        save(
+            &mut c,
+            vec![(
+                "users".into(),
+                json!({"id":"admin","login":"local","role":"Admin"}),
+            )],
+        )
+        .await
+        .unwrap();
+        let mut d = snapshot(&mut c).await.unwrap();
+        d["audit_log"] = json!([]);
+        d["patients"] = json!([{"id":"p","rut":"12345678-5"}]);
+        d["clinical_notes"] = json!([{"id":"n","patient_id":"p","created_by":"admin","version":1,"soap_s":"Original"}]);
+        d["files"] = json!([{"id":"f","patient_id":"p"}]);
+        assert!(restore(&mut c, d.clone()).await.is_err());
+        assert_eq!(snapshot(&mut c).await.unwrap()["patients"], json!([]));
+        d["files"][0]["content"] = json!("data:image/jpeg;base64,AAA=");
+        restore(&mut c, d.clone()).await.unwrap();
+        assert!(restore(&mut c, d).await.is_err());
+        let view = snapshot(&mut c).await.unwrap();
+        assert_eq!(view["users"][0]["login"], "local");
+        assert_eq!(view["clinical_notes"][0]["soap_s"], "Original");
+    }
+}

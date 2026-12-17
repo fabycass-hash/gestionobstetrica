@@ -3,13 +3,17 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import Stripe from "stripe";
 import { createHash, randomBytes, sign, createPublicKey } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { store, check } from "./store.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 export function server(dir, env = {}) {
+  if (env.REQUIRE_EXISTING === "1" && !existsSync(join(dir, "web.db")))
+    throw Error(
+      "Falta la base esperada. Se detuvo el inicio para evitar abrir una base vacía.",
+    );
   const data = store(dir),
     sessions = new Map(),
     app = express();
@@ -93,6 +97,10 @@ export function server(dir, env = {}) {
       403,
     );
     next();
+  });
+  app.get("/api/health", (req, res) => {
+    data.db.prepare("SELECT 1 FROM accounts LIMIT 1").get();
+    res.json({ ok: true });
   });
   const limit = rateLimit({
     windowMs: 600000,
@@ -182,7 +190,7 @@ export function server(dir, env = {}) {
             price_data: {
               unit_amount: 4900,
               currency: "usd",
-              product_data: { name: "FR-ObstetriCare · acceso por un año" },
+              product_data: { name: "Ayelen · acceso por un año" },
             },
             quantity: 1,
           },
@@ -218,15 +226,13 @@ export function server(dir, env = {}) {
   });
   app.use(express.static(join(root, "dist"), { dotfiles: "deny" }));
   app.use((err, req, res, next) =>
-    res
-      .status(err.status || 500)
-      .json({
-        message: err.public
-          ? err.message
-          : err.status === 413
-            ? "Archivo demasiado grande."
-            : "No se pudo completar la operación. Confirma el estado antes de repetir.",
-      }),
+    res.status(err.status || 500).json({
+      message: err.public
+        ? err.message
+        : err.status === 413
+          ? "Archivo demasiado grande."
+          : "No se pudo completar la operación. Confirma el estado antes de repetir.",
+    }),
   );
   const timer = setInterval(() => {
     for (const [token, s] of sessions)

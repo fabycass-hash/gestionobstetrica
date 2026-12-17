@@ -40,7 +40,7 @@ function Brand() {
   return (
     <div className="brand">
       <img src={logo} width={42} />
-      FR-ObstetriCare
+      Ayelen
     </div>
   );
 }
@@ -258,7 +258,12 @@ function App() {
           <div className="mt-auto">
             <b>{me.name}</b>
             <p>
-              {role} · {demo ? "Demo" : db.session[0].plan}
+              {role} ·{" "}
+              {demo
+                ? "Demo"
+                : db.session[0].plan === "Ilimitado"
+                  ? "Ilimitado de por vida"
+                  : db.session[0].plan}
               {Number(db.session[0].expires) > 0 && (
                 <span className="block">
                   Hasta{" "}

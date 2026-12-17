@@ -1,6 +1,7 @@
 [package]
-name="fr-obstetricare"
-version="0.2.0"
+name="ayelen"
+authors=["FR Studio de Fabian R. Castro"]
+version="0.3.0"
 edition="2021"
 
 [build-dependencies]

@@ -1,8 +1,8 @@
-name: Instaladores de escritorio
+name: Instaladores de Ayelen
 on:
   workflow_dispatch:
   push:
-    tags: ["v*", "build-mac-*", "build-win-*", "build-intel-mac-*"]
+    tags: ["v*"]
 permissions:
   contents: read
 jobs:
@@ -10,11 +10,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(startsWith(github.ref_name, 'build-intel-mac-') && '["macos-15-intel"]' || startsWith(github.ref_name, 'build-mac-') && '["macos-26"]' || startsWith(github.ref_name, 'build-win-') && '["windows-2022"]' || '["macos-26","windows-2022"]') }}
-    env:
-      TARGET: ${{ startsWith(matrix.os, 'macos-') && 'aarch64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
-      BUNDLE: ${{ startsWith(matrix.os, 'macos-') && 'dmg' || 'nsis' }}
-      FILE: ${{ startsWith(matrix.os, 'macos-') && 'dmg/*.dmg' || 'nsis/*.exe' }}
+        include:
+          - os: macos-15-intel
+            target: aarch64-apple-darwin
+            bundle: dmg
+            file: dmg/*.dmg
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            file: nsis/*.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +26,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: rustup target add ${{ env.TARGET }}
+      - run: rustup target add ${{ matrix.target }}
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -32,14 +36,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri build -- --target ${{ env.TARGET }} --bundles ${{ env.BUNDLE }}
+      - run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+      - if: runner.os == 'macOS'
+        run: |
+          hdiutil verify src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          lipo src-tauri/target/aarch64-apple-darwin/release/ayelen -verify_arch arm64
       - uses: actions/upload-artifact@v4
         with:
-          name: FR-ObstetriCare-${{ env.TARGET }}
-          path: src-tauri/target/${{ env.TARGET }}/release/bundle/${{ env.FILE }}
+          name: Ayelen-${{ matrix.target }}
+          path: src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.file }}
           if-no-files-found: error
-  publicar-mac:
-    if: startsWith(github.ref, 'refs/tags/build-intel-mac-0.2.')
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     needs: paquetes
     permissions:
@@ -48,14 +56,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: FR-ObstetriCare-aarch64-apple-darwin
-      - name: Verificar y publicar la beta para Apple Silicon
+          merge-multiple: true
+      - name: Comprobar formatos y publicar
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mv ./*.dmg FR-ObstetriCare-Mac-Apple-Silicon.dmg
-          test "$(tail -c 512 FR-ObstetriCare-Mac-Apple-Silicon.dmg | head -c 4)" = koly
-          sha256sum FR-ObstetriCare-Mac-Apple-Silicon.dmg
-          gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --title 'FR-ObstetriCare 0.2 · Mac Apple Silicon' --notes 'Prueba con datos ficticios. Sin firma de distribución ni notarización. Acceso personal local y exportación cifrada. Usa Clínica anterior para abrir la base de la beta 0.1. La sincronización web y los pagos requieren el futuro servidor.' FR-ObstetriCare-Mac-Apple-Silicon.dmg
+          mv ./*.dmg Ayelen-Mac-Apple-Silicon.dmg
+          mv ./*.exe Ayelen-Windows-x64.exe
+          test "$(tail -c 512 Ayelen-Mac-Apple-Silicon.dmg | head -c 4)" = koly
+          test "$(head -c 2 Ayelen-Windows-x64.exe)" = MZ
+          sha256sum Ayelen-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --title "Ayelen · $GITHUB_REF_NAME" --notes 'FR Studio de Fabian R. Castro. Solo para pruebas con datos ficticios. Sin firma de distribución ni notarización. Antes de actualizar respalda tu base. Acceso personal, cuentas de equipo y transferencia cifrada. Edición móvil en https://fabycass-hash.github.io/gestionobstetrica/ con almacenamiento local independiente.' Ayelen-Mac-Apple-Silicon.dmg Ayelen-Windows-x64.exe SHA256SUMS.txt

@@ -13,6 +13,7 @@ export async function unlock(
   login: string,
   personal = false,
   code = "",
+  workspace = "",
 ) {
   const db = await invoke<DB>("unlock", {
     password,
@@ -20,6 +21,7 @@ export async function unlock(
     login,
     personal,
     code,
+    workspace,
   });
   if (db.session[0].id !== "admin" || db.services.length) return db;
   const seed: Entry[] = [

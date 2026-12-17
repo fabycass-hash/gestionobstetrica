@@ -1,6 +1,6 @@
 {
-  "name": "fr-obstetricare",
-  "version": "0.2.0",
+  "name": "ayelen",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -34,5 +34,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
-  }
+  },
+  "author": "FR Studio de Fabian R. Castro"
 }
