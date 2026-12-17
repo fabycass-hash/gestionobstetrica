@@ -1,0 +1,30 @@
+name: Verificar descargas públicas de Ayelen
+on:
+  workflow_run:
+    workflows: ["Instaladores de Ayelen"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        required: true
+        description: Etiqueta publicada
+permissions: {}
+jobs:
+  descargas:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      TAG: ${{ inputs.version || github.event.workflow_run.head_branch }}
+    steps:
+      - name: Descargar ambos instaladores sin iniciar sesión y comprobar SHA-256
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9][0-9a-zA-Z.-]*$ ]]
+          for file in Ayelen-Mac-Apple-Silicon.dmg Ayelen-Windows-x64.exe SHA256SUMS.txt; do
+            curl --proto '=https' --retry 5 --retry-all-errors -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$file" -o "$file"
+          done
+          sha256sum Ayelen-Mac-Apple-Silicon.dmg Ayelen-Windows-x64.exe | diff - SHA256SUMS.txt
+          test "$(tail -c 512 Ayelen-Mac-Apple-Silicon.dmg | head -c 4)" = koly
+          test "$(head -c 2 Ayelen-Windows-x64.exe)" = MZ

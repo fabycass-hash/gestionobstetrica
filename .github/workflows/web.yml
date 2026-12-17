@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**', 'web/**', 'index.html', 'public/**', '.github/workflows/web.yml']
+    paths: ['src/**', 'web/**', 'tests/**', 'index.html', 'public/**', '.github/workflows/web.yml']
 permissions:
   contents: read
 jobs:
@@ -23,6 +23,8 @@ jobs:
       - run: npx playwright install --with-deps webkit chromium
       - run: node web/mobile.mjs
       - run: BROWSER=webkit node web/mobile.mjs
+      - run: npm run build:mobile
+      - run: node tests/perfil.mjs
       - run: docker compose --env-file .env.example config -q
       - run: docker build -t ayelen .
       - run: |
