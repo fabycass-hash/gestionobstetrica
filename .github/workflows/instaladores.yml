@@ -36,11 +36,20 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - if: runner.os == 'macOS'
+        name: Firma ad hoc para versiones de evaluación
+        run: echo 'APPLE_SIGNING_IDENTITY=-' >> "$GITHUB_ENV"
       - run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
       - if: runner.os == 'macOS'
         run: |
-          hdiutil verify src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
-          lipo src-tauri/target/aarch64-apple-darwin/release/ayelen -verify_arch arm64
+          set -euo pipefail
+          image=(src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg)
+          hdiutil verify "${image[0]}"
+          mount=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${image[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict --verbose=4 "$mount/Ayelen.app"
+          lipo "$mount/Ayelen.app/Contents/MacOS/ayelen" -verify_arch arm64
       - uses: actions/upload-artifact@v4
         with:
           name: Ayelen-${{ matrix.target }}

@@ -8,6 +8,10 @@ Aplicación de escritorio para consulta obstétrica y ginecológica en Chile. Es
 
 ## Acceso y dispositivos
 
+**Mac con Apple Silicon** · Usa la revisión 2 en [ZIP](https://github.com/fabycass-hash/gestionobstetrica/releases/download/v0.3.0-beta.1/Ayelen-Mac-arm64-r2.zip) o [DMG](https://github.com/fabycass-hash/gestionobstetrica/releases/download/v0.3.0-beta.1/Ayelen-Mac-arm64-r2.dmg). Descarta el DMG original de esta beta, que falló la comprobación de firma. La revisión 2 tiene firma ad hoc verificada y sigue pendiente de notarización. Sus sumas están en SHA256-Mac-r2.txt.
+
+Descomprime el ZIP o monta la imagen, arrastra Ayelen a Aplicaciones y ábrela desde allí. Si macOS informa que la app está dañada, detente y revisa que hayas descargado la revisión 2.
+
 - [iPhone, iPad y navegadores](https://fabycass-hash.github.io/gestionobstetrica/). En Safari usa Compartir → Agregar a inicio y abre el icono **antes** de activar el perfil. Instalar y abrir desde Safari puede crear dos almacenes distintos. Selecciona Activar la primera vez y luego Iniciar sesión. La primera carga requiere conexión. Una vez descargada la interfaz, la aplicación guarda los datos cifrados en IndexedDB. Evita navegación privada y borrar datos del sitio.
 - [Instaladores de prueba](https://github.com/fabycass-hash/gestionobstetrica/releases). En Mac y Windows selecciona Personal, escribe el usuario y la clave, pulsa Continuar y repite la clave al activar por primera vez. Las cuentas liberadas se reconocen al activar sin código. Comprueba el plan en la barra lateral. Para un perfil anual con licencia elige la opción de US$49. Los perfiles de prueba disponen de 72 horas. Equipo requiere el nombre del titular y las credenciales propias. Clínica anterior abre la base de versiones anteriores.
 - Cada perfil local establece su propia contraseña al activarse. La exención local por identificador solo afecta a la licencia. Acceder a una base ya creada requiere su contraseña. No se incluyen credenciales de servidor en las descargas.
