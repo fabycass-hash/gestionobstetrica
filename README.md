@@ -1,8 +1,18 @@
-# FR-ObstetriCare
+# Ayelen
+
+**FR Studio de Fabian R. Castro** · Versión 0.3.0 de evaluación
 
 Aplicación de escritorio para consulta obstétrica y ginecológica en Chile. Este MVP está destinado a evaluación con datos ficticios. Requiere revisión clínica, de privacidad y de seguridad antes de su uso asistencial.
 
 ![Inicio con pacientes ficticias](docs/inicio.png)
+
+## Acceso y dispositivos
+
+- [iPhone, iPad y navegadores](https://fabycass-hash.github.io/gestionobstetrica/). En Safari usa Compartir → Agregar a inicio y abre el icono **antes** de activar el perfil. Instalar y abrir desde Safari puede crear dos almacenes distintos. Selecciona Activar la primera vez y luego Iniciar sesión. La primera carga requiere conexión. Una vez descargada la interfaz, la aplicación guarda los datos cifrados en IndexedDB. Evita navegación privada y borrar datos del sitio.
+- [Instaladores de prueba](https://github.com/fabycass-hash/gestionobstetrica/releases). En Mac y Windows selecciona Personal, escribe el usuario y la clave, pulsa Continuar y repite la clave al activar por primera vez. Las cuentas liberadas se reconocen al activar sin código. Comprueba el plan en la barra lateral. Para un perfil anual con licencia elige la opción de US$49. Los perfiles de prueba disponen de 72 horas. Equipo requiere el nombre del titular y las credenciales propias. Clínica anterior abre la base de versiones anteriores.
+- Cada perfil local establece su propia contraseña al activarse. La exención local por identificador solo afecta a la licencia. Acceder a una base ya creada requiere su contraseña. No se incluyen credenciales de servidor en las descargas.
+- En Configuración → Transferencia cifrada exporta un archivo .frc con una clave de al menos 12 caracteres y guárdala por separado. Importa en un perfil nuevo antes de editarlo. Verifica las fichas y adjuntos antes de cambiar de dispositivo. No hay combinación de bases. Mantén una copia maestra y otra externa. Borrar el almacenamiento del navegador puede eliminar los registros locales.
+- [Preparación del servidor y migración](docs/SERVIDOR.md). El acceso compartido requiere desplegar el portal HTTPS y abrir ese mismo dominio en los dispositivos. El pago en línea queda pendiente de configurar.
 
 ## Ejecutar el proyecto
 
@@ -17,7 +27,7 @@ npm ci
 npm run tauri dev
 ```
 
-El ejecutable abre la interfaz. La pestaña de Vite por sí sola no dispone de comandos Rust. Selecciona **Demostración** y crea una contraseña para el usuario inicial `admin` de al menos 12 caracteres. No hay una clave predeterminada. El primer ingreso genera tres fichas ficticias, una gestación de 28 semanas, una gemelar de 32 y una paciente ginecológica. Las fechas se calculan el día de creación. La opción **Clínica** utiliza otra base, sin pacientes de ejemplo. Revisa los precios iniciales antes de registrar cobros.
+El ejecutable abre la interfaz. La pestaña de Vite por sí sola no dispone de comandos Rust. Selecciona **Demo** y crea una contraseña para el usuario inicial `admin` de al menos 12 caracteres. No hay una clave predeterminada. El primer ingreso genera tres fichas ficticias, una gestación de 28 semanas, una gemelar de 32 y una paciente ginecológica. Las fechas se calculan el día de creación. La opción **Personal** utiliza otra base, sin pacientes de ejemplo. Revisa los precios iniciales antes de registrar cobros.
 
 Configuración permite modificar el nombre del profesional inicial y crear usuarios con permisos de administración, profesional, recepción y lectura. Las cuentas pertenecen a la instalación del usuario del sistema operativo. No hay sincronización entre equipos. En Mac se solicita Touch ID además de la contraseña cuando LocalAuthentication ofrece biometría. La sesión se bloquea tras 30 minutos de inactividad. Guarda antes de dejar el equipo.
 
@@ -29,7 +39,12 @@ Atajos con Cmd en Mac o Ctrl en Windows. N crea una paciente, A abre la agenda, 
 
 ```sh
 npm test
+npm run test:web
 npm run build
+npm run build:mobile
+npx playwright install chromium webkit
+node web/mobile.mjs
+node web/local-mobile.mjs
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 npm run tauri build -- --debug --no-bundle
 ```
@@ -38,7 +53,7 @@ El frontend usa React, TypeScript, Tailwind y Vite. El proceso Rust valida los p
 
 ## Crear instaladores
 
-En un Mac Apple Silicon, desde la raíz después de `npm ci`:
+En un Mac Apple Silicon, desde la raíz después de `npm ci`.
 
 ```sh
 rustup target add aarch64-apple-darwin
@@ -47,7 +62,7 @@ npm run tauri build -- --target aarch64-apple-darwin --bundles dmg
 
 Busca el archivo en `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/`. Abre el DMG y arrastra la aplicación a Aplicaciones.
 
-En Windows x64, desde la raíz después de `npm ci`:
+En Windows x64, desde la raíz después de `npm ci`.
 
 ```powershell
 rustup target add x86_64-pc-windows-msvc
@@ -64,7 +79,7 @@ La base SQLCipher se cifra con una clave aleatoria. Cada archivo `login-*.key` p
 
 - macOS usa `~/Library/Application Support/cl.fr.obstetricare/`.
 - Windows usa `%APPDATA%\\cl.fr.obstetricare\\`.
-- Las subcarpetas `clinica` y `demo` separan las bases. Conserva juntos `data.db` y los archivos de acceso. Sin contraseña y archivos de acceso no hay recuperación remota.
+- Las subcarpetas `perfil-…`, `clinica` y `demo` separan las bases. Conserva juntos `data.db` y los archivos de acceso. Sin contraseña y archivos de acceso no hay recuperación remota.
 - El primer acceso del día genera una copia cifrada y se revisa cada diez minutos mientras la sesión está abierta. Por defecto se guarda en `respaldos` dentro de cada base. En Configuración → Clínica indica la ruta absoluta de una carpeta privada en otra unidad. Verifica periódicamente la restauración. La copia diaria refleja el momento en que se creó.
 - Para restaurar, cierra la aplicación, conserva el directorio actual aparte y copia el contenido de la carpeta diaria a la carpeta original vacía. Abre con la contraseña que correspondía a esa copia.
 - Los PDF, archivos exportados y CSV se guardan sin cifrado en Descargas tras confirmación. Los recordatorios se copian manualmente. Revisa el destinatario y las autorizaciones de privacidad.
