@@ -1,0 +1,37 @@
+services:
+  portal:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    environment:
+      APP_ORIGIN: https://${FR_DOMAIN:?Configura FR_DOMAIN}
+      TRUST_PROXY: "1"
+      REQUIRE_EXISTING: "1"
+      LICENSE_FILE: /secrets/license.pem
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    volumes:
+      - ${FR_PRIVATE:?Configura FR_PRIVATE}/data:/data
+      - ${FR_PRIVATE}/backups:/backups
+      - ${FR_PRIVATE}/license.pem:/secrets/license.pem:ro
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      FR_DOMAIN: ${FR_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - config:/config
+    depends_on:
+      portal:
+        condition: service_healthy
+volumes:
+  tls:
+  config:

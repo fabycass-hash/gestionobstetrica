@@ -23,3 +23,9 @@ jobs:
       - run: npx playwright install --with-deps webkit chromium
       - run: node web/mobile.mjs
       - run: BROWSER=webkit node web/mobile.mjs
+      - run: docker compose --env-file .env.example config -q
+      - run: docker build -t ayelen .
+      - run: |
+          docker run -d --name prueba ayelen
+          sleep 4
+          docker exec prueba node -e "fetch('http://127.0.0.1:4310/api/health').then(r=>process.exit(r.ok?0:1))"
