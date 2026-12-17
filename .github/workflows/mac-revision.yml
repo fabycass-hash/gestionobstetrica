@@ -1,0 +1,76 @@
+name: Revisar y empaquetar Ayelen para Apple Silicon
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mac-revision.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TAG: v0.3.0-beta.1
+  GH_REPO: ${{ github.repository }}
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - name: Revisar la aplicación original
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 "https://github.com/$GH_REPO/releases/download/$TAG/Ayelen-Mac-Apple-Silicon.dmg" -o original.dmg
+          echo 'a98e0aa9dc43e3f8d6ab27d0aec8aa28c76746c6e19b58d3419505d5405ab1b3  original.dmg' | shasum -a 256 -c -
+          hdiutil verify original.dmg
+          mkdir original stage out
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/original" original.dmg
+          codesign -dv --verbose=4 original/Ayelen.app 2>&1 || true
+          if ! codesign --verify --deep --strict --verbose=4 original/Ayelen.app; then
+            echo "::warning::La firma original de Ayelen.app no pasa la verificación estricta"
+          fi
+          ditto original/Ayelen.app stage/Ayelen.app
+          hdiutil detach "$PWD/original"
+      - name: Firmar localmente y verificar ambas copias
+        run: |
+          set -euo pipefail
+          app=stage/Ayelen.app
+          lipo "$app/Contents/MacOS/ayelen" -verify_arch arm64
+          otool -L "$app/Contents/MacOS/ayelen"
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --verbose=4 "$app"
+          ditto -c -k --keepParent --sequesterRsrc "$app" out/Ayelen-Mac-arm64-r2.zip
+          ln -s /Applications stage/Applications
+          hdiutil create -volname Ayelen -srcfolder stage -format UDZO out/Ayelen-Mac-arm64-r2.dmg
+          hdiutil verify out/*.dmg
+          mkdir mounted unpacked
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/mounted" out/*.dmg
+          ditto -x -k out/*.zip unpacked
+          for dir in mounted unpacked; do
+            codesign --verify --deep --strict --verbose=4 "$dir/Ayelen.app"
+            lipo "$dir/Ayelen.app/Contents/MacOS/ayelen" -verify_arch arm64
+          done
+          hdiutil detach "$PWD/mounted"
+          cd out
+          shasum -a 256 *.dmg *.zip > SHA256-Mac-r2.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-r2
+          path: out/
+  publicar:
+    runs-on: ubuntu-latest
+    needs: mac
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-r2
+      - name: Publicar y verificar descargas sin sesión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" *.zip *.dmg SHA256-Mac-r2.txt
+          mkdir test
+          for f in *.zip *.dmg; do
+            curl --retry 5 --retry-all-errors -fsSL "https://github.com/$GH_REPO/releases/download/$TAG/$f" -o "test/$f"
+          done
+          cd test
+          sha256sum -c ../SHA256-Mac-r2.txt
